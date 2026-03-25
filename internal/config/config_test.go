@@ -1,0 +1,85 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestLoad(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		path    string
+		content string
+		want    *Config
+		wantErr string
+	}{
+		{
+			name:    "valid yaml file",
+			path:    "config.yaml",
+			content: "watchNamespaces:\n  - agent-system\nmetricsAddr: :8080\nhealthAddr: :8081\nmcpAddr: :8090\n",
+			want: &Config{
+				WatchNamespaces: []string{"agent-system"},
+				MetricsAddr:     ":8080",
+				HealthAddr:      ":8081",
+				MCPAddr:         ":8090",
+			},
+		},
+		{
+			name:    "file not found",
+			path:    "missing.yaml",
+			wantErr: "чтение конфига",
+		},
+		{
+			name:    "invalid yaml",
+			path:    "config.yaml",
+			content: "watchNamespaces:\n  - agent-system\n: broken\n",
+			wantErr: "декодирование конфига",
+		},
+		{
+			name:    "empty watch namespaces",
+			path:    "config.yaml",
+			content: "watchNamespaces: []\nmetricsAddr: :8080\nhealthAddr: :8081\nmcpAddr: :8090\n",
+			wantErr: "watchNamespaces не должен быть пустым",
+		},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			path := filepath.Join(dir, tt.path)
+
+			if tt.content != "" {
+				err := os.WriteFile(path, []byte(tt.content), 0o600)
+				if err != nil {
+					t.Fatalf("write config file: %v", err)
+				}
+			}
+
+			cfg, err := Load(path)
+			if tt.wantErr != "" {
+				if err == nil {
+					t.Fatalf("expected error containing %q, got nil", tt.wantErr)
+				}
+				if !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("expected error containing %q, got %q", tt.wantErr, err.Error())
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Load returned error: %v", err)
+			}
+			if !reflect.DeepEqual(cfg, tt.want) {
+				t.Fatalf("config mismatch: got %#v want %#v", cfg, tt.want)
+			}
+		})
+	}
+}
