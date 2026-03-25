@@ -86,7 +86,7 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 
 	obj.Status = v1alpha2.AgentEntryStatus{
-		Phase:              v1alpha2.AgentEntryPhaseStored,
+		Phase:              v1alpha2.AgentEntryPhaseProcessed,
 		Message:            "",
 		ObservedGeneration: obj.Generation,
 	}

@@ -59,8 +59,8 @@ type AgentEntryTransport struct {
 type AgentEntryPhase string
 
 const (
-	AgentEntryPhaseStored AgentEntryPhase = "Stored"
-	AgentEntryPhaseFailed AgentEntryPhase = "Failed"
+	AgentEntryPhaseProcessed AgentEntryPhase = "Processed"
+	AgentEntryPhaseFailed    AgentEntryPhase = "Failed"
 )
 
 type AgentEntryStatus struct {

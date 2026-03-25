@@ -39,6 +39,7 @@ import (
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/config"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/controller"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	// +kubebuilder:scaffold:imports
 )
@@ -195,10 +196,12 @@ func main() {
 		setupLog.Error(err, "Failed to create controller", "controller", "AgentEntry")
 		os.Exit(1)
 	}
-	if err := (&controller.AgentEntryAccessRuleSliceReconciler{
-		Client: mgr.GetClient(),
-		Scheme: mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
+	accessRepo := accessrule.NewMemoryCache()
+	if err := controller.NewAgentEntryAccessRuleSliceReconciler(
+		mgr.GetClient(),
+		ctrl.Log.WithName("agententryaccessruleslice"),
+		accessRepo,
+	).SetupWithManager(mgr, cfg.WatchNamespaces); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "AgentEntryAccessRuleSlice")
 		os.Exit(1)
 	}

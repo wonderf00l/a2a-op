@@ -24,9 +24,11 @@ import (
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 )
 
 var _ = Describe("AgentEntryAccessRuleSlice Controller", func() {
@@ -78,10 +80,11 @@ var _ = Describe("AgentEntryAccessRuleSlice Controller", func() {
 
 		It("should successfully reconcile the resource", func() {
 			By("Reconciling the created resource")
-			controllerReconciler := &AgentEntryAccessRuleSliceReconciler{
-				Client: k8sClient,
-				Scheme: k8sClient.Scheme(),
-			}
+			controllerReconciler := NewAgentEntryAccessRuleSliceReconciler(
+				k8sClient,
+				logf.Log.WithName("test-agententryaccessruleslice"),
+				accessrule.NewMemoryCache(),
+			)
 
 			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{
 				NamespacedName: typeNamespacedName,
