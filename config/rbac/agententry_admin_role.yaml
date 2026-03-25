@@ -1,0 +1,27 @@
+# This rule is not used by the project a2a-op itself.
+# It is provided to allow the cluster admin to help manage permissions for users.
+#
+# Grants full permissions ('*') over ai.synapse.sber.ai.synapse.sber.
+# This role is intended for users authorized to modify roles and bindings within the cluster,
+# enabling them to delegate specific permissions to other users or groups as needed.
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app.kubernetes.io/name: a2a-op
+    app.kubernetes.io/managed-by: kustomize
+  name: agententry-admin-role
+rules:
+- apiGroups:
+  - ai.synapse.sber.ai.synapse.sber
+  resources:
+  - agententries
+  verbs:
+  - '*'
+- apiGroups:
+  - ai.synapse.sber.ai.synapse.sber
+  resources:
+  - agententries/status
+  verbs:
+  - get

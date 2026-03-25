@@ -1,0 +1,9 @@
+apiVersion: ai.synapse.sber.ai.synapse.sber/v1alpha2
+kind: AgentEntryAccessRuleSlice
+metadata:
+  labels:
+    app.kubernetes.io/name: a2a-op
+    app.kubernetes.io/managed-by: kustomize
+  name: agententryaccessruleslice-sample
+spec:
+  # TODO(user): Add fields here

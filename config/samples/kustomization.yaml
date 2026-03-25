@@ -1,0 +1,5 @@
+## Append samples of your project ##
+resources:
+- ai.synapse.sber_v1alpha2_agententry.yaml
+- ai.synapse.sber_v1alpha2_agententryaccessruleslice.yaml
+# +kubebuilder:scaffold:manifestskustomizesamples
