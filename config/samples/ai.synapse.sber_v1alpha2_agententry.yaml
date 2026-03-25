@@ -1,9 +1,19 @@
-apiVersion: ai.synapse.sber.ai.synapse.sber/v1alpha2
+apiVersion: ai.synapse.sber/v1alpha2
 kind: AgentEntry
 metadata:
-  labels:
-    app.kubernetes.io/name: a2a-op
-    app.kubernetes.io/managed-by: kustomize
   name: agententry-sample
+  namespace: default
 spec:
-  # TODO(user): Add fields here
+  name: sample-agent
+  description: Тестовый агент для проверки работы контроллера
+  agentId: agent-001
+  agentVersion: "1.0.0"
+  protocol: A2A
+  transport:
+    type: REST
+    host: sample-agent.default.svc.cluster.local
+    port: 8080
+    basePath: /api/v1
+  exportTo:
+    - "."
+  agentCard: '{"name":"sample-agent","version":"1.0.0","capabilities":["chat"]}'
