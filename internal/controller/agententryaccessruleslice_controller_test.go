@@ -37,7 +37,7 @@ var _ = Describe("AgentEntryAccessRuleSlice Controller", func() {
 
 		typeNamespacedName := types.NamespacedName{
 			Name:      resourceName,
-			Namespace: "default", // TODO(user):Modify as needed
+			Namespace: "default",
 		}
 		agententryaccessruleslice := &aisynapsesberv1alpha2.AgentEntryAccessRuleSlice{}
 
@@ -75,6 +75,7 @@ var _ = Describe("AgentEntryAccessRuleSlice Controller", func() {
 			By("Cleanup the specific resource instance AgentEntryAccessRuleSlice")
 			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
 		})
+
 		It("should successfully reconcile the resource", func() {
 			By("Reconciling the created resource")
 			controllerReconciler := &AgentEntryAccessRuleSliceReconciler{

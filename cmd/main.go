@@ -28,15 +28,18 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"github.com/go-logr/zerologr"
+	"github.com/rs/zerolog"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
-	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/config"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/controller"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -61,7 +64,9 @@ func main() {
 	var probeAddr string
 	var secureMetrics bool
 	var enableHTTP2 bool
+	var configPath string
 	var tlsOpts []func(*tls.Config)
+	flag.StringVar(&configPath, "config", "", "Путь к файлу конфигурации (YAML или JSON)")
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
@@ -79,13 +84,16 @@ func main() {
 	flag.StringVar(&metricsCertKey, "metrics-cert-key", "tls.key", "The name of the metrics server key file.")
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
-	opts := zap.Options{
-		Development: true,
-	}
-	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
 
-	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+	zl := zerolog.New(os.Stderr).With().Timestamp().Logger()
+	ctrl.SetLogger(zerologr.New(&zl))
+
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		setupLog.Error(err, "не удалось загрузить конфигурацию")
+		os.Exit(1)
+	}
 
 	// if the enable-http2 flag is false (the default), http/2 should be disabled
 	// due to its vulnerabilities. More specifically, disabling http/2 will
@@ -178,10 +186,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := (&controller.AgentEntryReconciler{
-		Client: mgr.GetClient(),
-		Scheme: mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
+	agentRepo := agententry.NewMemoryCache()
+	if err := controller.NewAgentEntryReconciler(
+		mgr.GetClient(),
+		ctrl.Log.WithName("agententry"),
+		agentRepo,
+	).SetupWithManager(mgr, cfg.WatchNamespaces); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "AgentEntry")
 		os.Exit(1)
 	}

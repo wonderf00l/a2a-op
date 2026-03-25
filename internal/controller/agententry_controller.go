@@ -18,46 +18,93 @@ package controller
 
 import (
 	"context"
+	"slices"
 
-	"k8s.io/apimachinery/pkg/runtime"
+	"github.com/go-logr/logr"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
+	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 )
 
-// AgentEntryReconciler reconciles a AgentEntry object
+// AgentEntryReconciler реализует reconciler для CRD AgentEntry.
 type AgentEntryReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	Log  logr.Logger
+	Repo agententry.Repository
 }
 
-// +kubebuilder:rbac:groups=ai.synapse.sber.ai.synapse.sber,resources=agententries,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=ai.synapse.sber.ai.synapse.sber,resources=agententries/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=ai.synapse.sber.ai.synapse.sber,resources=agententries/finalizers,verbs=update
+// NewAgentEntryReconciler создаёт новый AgentEntryReconciler.
+func NewAgentEntryReconciler(c client.Client, log logr.Logger, repo agententry.Repository) *AgentEntryReconciler {
+	return &AgentEntryReconciler{Client: c, Log: log, Repo: repo}
+}
 
-// Reconcile is part of the main kubernetes reconciliation loop which aims to
-// move the current state of the cluster closer to the desired state.
-// TODO(user): Modify the Reconcile function to compare the state specified by
-// the AgentEntry object against the actual cluster state, and then
-// perform operations to make the cluster state reflect the state specified by
-// the user.
-//
-// For more details, check Reconcile and its Result here:
-// - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.23.1/pkg/reconcile
+// +kubebuilder:rbac:groups=ai.synapse.sber,resources=agententries,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=ai.synapse.sber,resources=agententries/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=ai.synapse.sber,resources=agententries/finalizers,verbs=update
+
+// Reconcile обрабатывает события AgentEntry
 func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = logf.FromContext(ctx)
+	var obj v1alpha2.AgentEntry
+	if err := r.Get(ctx, req.NamespacedName, &obj); err != nil {
+		if apierrors.IsNotFound(err) {
+			key := req.Namespace + "/" + req.Name
+			if dErr := r.Repo.Delete(ctx, key); dErr != nil {
+				r.Log.Error(dErr, "не удалось удалить из репозитория", "key", key)
+				return ctrl.Result{}, dErr
+			}
+			return ctrl.Result{}, nil
+		}
+		return ctrl.Result{}, err
+	}
 
-	// TODO(user): your logic here
+	key := req.Namespace + "/" + req.Name
+
+	// Объект помечен на удаление — удаляем из репозитория.
+	if obj.DeletionTimestamp != nil {
+		if err := r.Repo.Delete(ctx, key); err != nil {
+			r.Log.Error(err, "не удалось удалить из репозитория", "key", key)
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{}, nil
+	}
+
+	// Создание / обновление.
+	if err := r.Repo.Upsert(ctx, key, obj); err != nil {
+		obj.Status = v1alpha2.AgentEntryStatus{
+			Phase:              v1alpha2.AgentEntryPhaseFailed,
+			Message:            err.Error(),
+			ObservedGeneration: obj.Generation,
+		}
+		if sErr := r.Status().Update(ctx, &obj); sErr != nil {
+			r.Log.Error(sErr, "не удалось обновить статус", "key", key)
+		}
+		return ctrl.Result{}, err
+	}
+
+	obj.Status = v1alpha2.AgentEntryStatus{
+		Phase:              v1alpha2.AgentEntryPhaseStored,
+		Message:            "",
+		ObservedGeneration: obj.Generation,
+	}
+	if sErr := r.Status().Update(ctx, &obj); sErr != nil {
+		r.Log.Error(sErr, "не удалось обновить статус", "key", key)
+		return ctrl.Result{}, sErr
+	}
 
 	return ctrl.Result{}, nil
 }
 
-// SetupWithManager sets up the controller with the Manager.
-func (r *AgentEntryReconciler) SetupWithManager(mgr ctrl.Manager) error {
+// SetupWithManager регистрирует контроллер в менеджере с фильтром по namespaces.
+func (r *AgentEntryReconciler) SetupWithManager(mgr ctrl.Manager, namespaces []string) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&aisynapsesberv1alpha2.AgentEntry{}).
+		For(&v1alpha2.AgentEntry{}).
+		WithEventFilter(predicate.NewPredicateFuncs(func(obj client.Object) bool {
+			return slices.Contains(namespaces, obj.GetNamespace())
+		})).
 		Named("agententry").
 		Complete(r)
 }

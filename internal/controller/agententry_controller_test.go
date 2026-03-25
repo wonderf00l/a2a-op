@@ -24,9 +24,11 @@ import (
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 )
 
 var _ = Describe("AgentEntry Controller", func() {
@@ -37,13 +39,13 @@ var _ = Describe("AgentEntry Controller", func() {
 
 		typeNamespacedName := types.NamespacedName{
 			Name:      resourceName,
-			Namespace: "default", // TODO(user):Modify as needed
+			Namespace: "default",
 		}
-		agententry := &aisynapsesberv1alpha2.AgentEntry{}
+		agentEntry := &aisynapsesberv1alpha2.AgentEntry{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind AgentEntry")
-			err := k8sClient.Get(ctx, typeNamespacedName, agententry)
+			err := k8sClient.Get(ctx, typeNamespacedName, agentEntry)
 			if err != nil && errors.IsNotFound(err) {
 				resource := &aisynapsesberv1alpha2.AgentEntry{
 					ObjectMeta: metav1.ObjectMeta{
@@ -77,12 +79,14 @@ var _ = Describe("AgentEntry Controller", func() {
 			By("Cleanup the specific resource instance AgentEntry")
 			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
 		})
+
 		It("should successfully reconcile the resource", func() {
 			By("Reconciling the created resource")
-			controllerReconciler := &AgentEntryReconciler{
-				Client: k8sClient,
-				Scheme: k8sClient.Scheme(),
-			}
+			controllerReconciler := NewAgentEntryReconciler(
+				k8sClient,
+				logf.Log.WithName("test-agententry"),
+				agententry.NewMemoryCache(),
+			)
 
 			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{
 				NamespacedName: typeNamespacedName,
