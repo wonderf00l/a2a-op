@@ -5,7 +5,7 @@ metadata:
   name: manager-role
 rules:
 - apiGroups:
-  - ai.synapse.sber.ai.synapse.sber
+  - ai.synapse.sber
   resources:
   - agententries
   - agententryaccessruleslices
@@ -18,14 +18,14 @@ rules:
   - update
   - watch
 - apiGroups:
-  - ai.synapse.sber.ai.synapse.sber
+  - ai.synapse.sber
   resources:
   - agententries/finalizers
   - agententryaccessruleslices/finalizers
   verbs:
   - update
 - apiGroups:
-  - ai.synapse.sber.ai.synapse.sber
+  - ai.synapse.sber
   resources:
   - agententries/status
   - agententryaccessruleslices/status

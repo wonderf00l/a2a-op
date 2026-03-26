@@ -17,19 +17,22 @@ limitations under the License.
 package main
 
 import (
+	"context"
 	"crypto/tls"
+	"encoding/json"
 	"flag"
 	"os"
+	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
+	"github.com/go-logr/zerologr"
+	"github.com/rs/zerolog"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
-	"github.com/go-logr/zerologr"
-	"github.com/rs/zerolog"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
@@ -54,6 +57,27 @@ func init() {
 
 	utilruntime.Must(aisynapsesberv1alpha2.AddToScheme(scheme))
 	// +kubebuilder:scaffold:scheme
+}
+
+// todo: del
+func debugPrintRepos(ctx context.Context, log zerolog.Logger, agents agententry.Reader, rules accessrule.Reader) {
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			agentList, _ := agents.List(ctx)
+			ruleList, _ := rules.List(ctx)
+			data, _ := json.MarshalIndent(map[string]any{
+				"agents":      agentList,
+				"accessRules": ruleList,
+			}, "", "  ")
+			log.Debug().Msg("────────────────────────────────────────────────────────────")
+			log.Debug().RawJSON("repos", data).Msg("debug: состояние репозиториев")
+		}
+	}
 }
 
 // nolint:gocyclo
@@ -190,7 +214,7 @@ func main() {
 	agentRepo := agententry.NewMemoryCache()
 	if err := controller.NewAgentEntryReconciler(
 		mgr.GetClient(),
-		ctrl.Log.WithName("agententry"),
+		zl.With().Str("controller", "agententry").Logger(),
 		agentRepo,
 	).SetupWithManager(mgr, cfg.WatchNamespaces); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "AgentEntry")
@@ -199,7 +223,7 @@ func main() {
 	accessRepo := accessrule.NewMemoryCache()
 	if err := controller.NewAgentEntryAccessRuleSliceReconciler(
 		mgr.GetClient(),
-		ctrl.Log.WithName("agententryaccessruleslice"),
+		zl.With().Str("controller", "agententryaccessruleslice").Logger(),
 		accessRepo,
 	).SetupWithManager(mgr, cfg.WatchNamespaces); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "AgentEntryAccessRuleSlice")
@@ -216,8 +240,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	ctx := ctrl.SetupSignalHandler()
+	go debugPrintRepos(ctx, zl, agentRepo, accessRepo)
+
 	setupLog.Info("Starting manager")
-	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
+	if err := mgr.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)
 	}

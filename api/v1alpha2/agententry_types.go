@@ -55,12 +55,12 @@ type AgentEntryTransport struct {
 	BasePath string `json:"basePath,omitempty"`
 }
 
-// +kubebuilder:validation:Enum=Processed;Failed
+// +kubebuilder:validation:Enum=Stored;Failed
 type AgentEntryPhase string
 
 const (
-	AgentEntryPhaseProcessed AgentEntryPhase = "Processed"
-	AgentEntryPhaseFailed    AgentEntryPhase = "Failed"
+	AgentEntryPhaseStored AgentEntryPhase = "Stored"
+	AgentEntryPhaseFailed AgentEntryPhase = "Failed"
 )
 
 type AgentEntryStatus struct {

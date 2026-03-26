@@ -21,10 +21,10 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/rs/zerolog"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
@@ -84,7 +84,7 @@ var _ = Describe("AgentEntry Controller", func() {
 			By("Reconciling the created resource")
 			controllerReconciler := NewAgentEntryReconciler(
 				k8sClient,
-				logf.Log.WithName("test-agententry"),
+				zerolog.Nop(),
 				agententry.NewMemoryCache(),
 			)
 

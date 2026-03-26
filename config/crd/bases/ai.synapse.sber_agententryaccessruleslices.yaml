@@ -92,7 +92,7 @@ spec:
                 type: integer
               phase:
                 enum:
-                - Processed
+                - Stored
                 - Failed
                 type: string
             type: object

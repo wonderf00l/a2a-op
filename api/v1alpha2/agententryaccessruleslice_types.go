@@ -35,12 +35,12 @@ type AccessRuleAgentEntry struct {
 	Protocol string `json:"protocol,omitempty"`
 }
 
-// +kubebuilder:validation:Enum=Processed;Failed
+// +kubebuilder:validation:Enum=Stored;Failed
 type AccessRuleSlicePhase string
 
 const (
-	AccessRuleSlicePhaseProcessed AccessRuleSlicePhase = "Processed"
-	AccessRuleSlicePhaseFailed    AccessRuleSlicePhase = "Failed"
+	AccessRuleSlicePhaseStored AccessRuleSlicePhase = "Stored"
+	AccessRuleSlicePhaseFailed AccessRuleSlicePhase = "Failed"
 )
 
 type AgentEntryAccessRuleSliceStatus struct {
