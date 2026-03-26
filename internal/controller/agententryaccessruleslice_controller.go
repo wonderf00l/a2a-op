@@ -97,7 +97,6 @@ func (r *AgentEntryAccessRuleSliceReconciler) Reconcile(ctx context.Context, req
 
 	obj.Status = v1alpha2.AgentEntryAccessRuleSliceStatus{
 		Phase:              v1alpha2.AccessRuleSlicePhaseStored,
-		Message:            "",
 		ObservedGeneration: obj.Generation,
 	}
 	if sErr := r.Status().Update(ctx, &obj); sErr != nil {
