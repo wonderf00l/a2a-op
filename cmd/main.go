@@ -17,9 +17,11 @@ limitations under the License.
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
 	"os"
+	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -39,6 +41,7 @@ import (
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/config"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/controller"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/mcp"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	// +kubebuilder:scaffold:imports
@@ -218,9 +221,22 @@ func main() {
 
 	ctx := ctrl.SetupSignalHandler()
 
+	mcpSrv := mcp.NewServer(agentRepo, accessRepo, cfg.MCPAddr, zl)
+	if err := mcpSrv.Start(ctx); err != nil {
+		setupLog.Error(err, "Failed to start MCP server")
+		os.Exit(1)
+	}
+
 	setupLog.Info("Starting manager")
 	if err := mgr.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)
+	}
+
+	// Контекст завершён — останавливаем MCP сервер
+	shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := mcpSrv.Shutdown(shutCtx); err != nil {
+		zl.Error().Err(err).Msg("Failed to shutdown MCP server")
 	}
 }
