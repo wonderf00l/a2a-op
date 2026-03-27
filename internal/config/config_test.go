@@ -32,13 +32,13 @@ func TestLoad(t *testing.T) {
 		{
 			name:    "file not found",
 			path:    "missing.yaml",
-			wantErr: "чтение конфига",
+			wantErr: "чтение файла конфигурации",
 		},
 		{
 			name:    "invalid yaml",
 			path:    "config.yaml",
 			content: "watchNamespaces:\n  - agent-system\n: broken\n",
-			wantErr: "декодирование конфига",
+			wantErr: "десериализация конфигурации",
 		},
 		{
 			name:    "empty watch namespaces",
