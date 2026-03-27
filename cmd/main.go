@@ -17,12 +17,9 @@ limitations under the License.
 package main
 
 import (
-	"context"
 	"crypto/tls"
-	"encoding/json"
 	"flag"
 	"os"
-	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -57,27 +54,6 @@ func init() {
 
 	utilruntime.Must(aisynapsesberv1alpha2.AddToScheme(scheme))
 	// +kubebuilder:scaffold:scheme
-}
-
-// todo: del
-func debugPrintRepos(ctx context.Context, log zerolog.Logger, agents agententry.Reader, rules accessrule.Reader) {
-	tick := time.NewTicker(5 * time.Second)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			agentList, _ := agents.List(ctx)
-			ruleList, _ := rules.List(ctx)
-			data, _ := json.MarshalIndent(map[string]any{
-				"agents":      agentList,
-				"accessRules": ruleList,
-			}, "", "  ")
-			log.Debug().Msg("────────────────────────────────────────────────────────────")
-			log.Debug().RawJSON("repos", data).Msg("debug: состояние репозиториев")
-		}
-	}
 }
 
 // nolint:gocyclo
@@ -116,7 +92,7 @@ func main() {
 
 	cfg, err := config.Load(configPath)
 	if err != nil {
-		setupLog.Error(err, "не удалось загрузить конфигурацию")
+		setupLog.Error(err, "не удалось загрузить конфигурацию", "path", configPath)
 		os.Exit(1)
 	}
 
@@ -241,7 +217,6 @@ func main() {
 	}
 
 	ctx := ctrl.SetupSignalHandler()
-	go debugPrintRepos(ctx, zl, agentRepo, accessRepo)
 
 	setupLog.Info("Starting manager")
 	if err := mgr.Start(ctx); err != nil {

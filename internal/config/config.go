@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -22,16 +23,16 @@ type Config struct {
 func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("чтение конфига %q: %w", path, err)
+		return nil, fmt.Errorf("чтение файла конфигурации %w", err)
 	}
 
 	cfg := &Config{}
 	if err := unmarshalConfig(path, data, cfg); err != nil {
-		return nil, fmt.Errorf("декодирование конфига %q: %w", path, err)
+		return nil, fmt.Errorf("десериализация конфигурации: %w", err)
 	}
 
 	if err := validate(cfg); err != nil {
-		return nil, fmt.Errorf("валидация конфига %q: %w", path, err)
+		return nil, fmt.Errorf("валидация конфигурации %w", err)
 	}
 
 	return cfg, nil
@@ -48,7 +49,7 @@ func unmarshalConfig(path string, data []byte, cfg *Config) error {
 
 func validate(cfg *Config) error {
 	if len(cfg.WatchNamespaces) == 0 {
-		return fmt.Errorf("watchNamespaces не должен быть пустым")
+		return errors.New("watchNamespaces не должен быть пустым")
 	}
 
 	for i, namespace := range cfg.WatchNamespaces {
@@ -58,7 +59,7 @@ func validate(cfg *Config) error {
 	}
 
 	if strings.TrimSpace(cfg.MCPAddr) == "" {
-		return fmt.Errorf("mcpAddr не должен быть пустым")
+		return errors.New("mcpAddr не должен быть пустым")
 	}
 
 	return nil
