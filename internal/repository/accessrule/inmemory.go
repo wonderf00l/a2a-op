@@ -6,9 +6,9 @@ import (
 )
 
 // MemoryCache — in-memory реализация Repository для AgentEntryAccessRuleSlice.
-type MemoryCache = threadsafe.Map[v1alpha2.AgentEntryAccessRuleSlice]
+type MemoryCache = threadsafe.Map[string, v1alpha2.AgentEntryAccessRuleSlice]
 
 // NewMemoryCache создаёт новый экземпляр MemoryCache.
 func NewMemoryCache() *MemoryCache {
-	return threadsafe.NewMap[v1alpha2.AgentEntryAccessRuleSlice]()
+	return threadsafe.NewMap[string, v1alpha2.AgentEntryAccessRuleSlice]()
 }

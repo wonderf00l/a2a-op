@@ -6,7 +6,7 @@ import (
 )
 
 // Reader — интерфейс чтения для MCP сервера.
-type Reader = repository.BaseReader[v1alpha2.AgentEntry]
+type Reader = repository.BaseReader[string, v1alpha2.AgentEntry]
 
 // Repository — полный интерфейс для контроллера.
-type Repository = repository.BaseRepository[v1alpha2.AgentEntry]
+type Repository = repository.BaseRepository[string, v1alpha2.AgentEntry]
