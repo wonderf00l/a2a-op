@@ -3,7 +3,6 @@ package agententry
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sync"
 
 	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
@@ -11,24 +10,21 @@ import (
 
 // MemoryCache — потокобезопасная in-memory реализация Repository для AgentEntry.
 //
-// Три карты обеспечивают O(1) для всех операций:
+// Две карты обеспечивают O(1) для всех операций:
 //   - byNsName     — основное хранилище объектов, ключ контроллера (namespace/name)
-//   - uriToNsNames — индекс по бизнес-ключу (agentId/protocol/version), учитывает коллизии
-//   - nsNameToURI  — обратный индекс для O(1) Delete без перебора uriToNsNames
+//   - uriToNsNames — индекс по бизнес-ключу (agentId/protocol/version),
 type MemoryCache struct {
 	mu sync.RWMutex
 
 	byNsName     map[string]v1alpha2.AgentEntry // nsName → объект (копия)
-	uriToNsNames map[string][]string            // uri → []nsName (список для коллизий)
-	nsNameToURI  map[string]string              // nsName → uri (reverse map)
+	uriToNsNames map[string]map[string]struct{} // uri → set of nsNames (учитываются коллизии вида "один uri - несколько namespacedNames")
 }
 
 // NewMemoryCache создаёт новый экземпляр MemoryCache.
 func NewMemoryCache() *MemoryCache {
 	return &MemoryCache{
 		byNsName:     make(map[string]v1alpha2.AgentEntry),
-		uriToNsNames: make(map[string][]string),
-		nsNameToURI:  make(map[string]string),
+		uriToNsNames: make(map[string]map[string]struct{}),
 	}
 }
 
@@ -45,23 +41,25 @@ func (m *MemoryCache) Upsert(_ context.Context, nsName string, obj v1alpha2.Agen
 
 	newURI := buildURI(&obj)
 
-	// nsName уже в кеше и его uri изменился — убираем из старого списка
-	if oldURI, ok := m.nsNameToURI[nsName]; ok && oldURI != newURI {
-		m.uriToNsNames[oldURI] = removeFromSlice(m.uriToNsNames[oldURI], nsName)
-		if len(m.uriToNsNames[oldURI]) == 0 {
-			delete(m.uriToNsNames, oldURI)
+	// если nsName уже в кеше, вычисляем старый uri из хранимого объекта
+	if old, ok := m.byNsName[nsName]; ok {
+		// uri изменился — убираем nsName из старого set
+		if oldURI := buildURI(&old); oldURI != newURI {
+			delete(m.uriToNsNames[oldURI], nsName)
+
+			if len(m.uriToNsNames[oldURI]) == 0 {
+				delete(m.uriToNsNames, oldURI)
+			}
 		}
 	}
 
 	m.byNsName[nsName] = obj
 
-	// проверка на дубликат защищает от повторного Upsert с тем же nsName и uri (idempotent);
-	// O(k) где k — число коллизий по uri, на практике зачастую k=1
-	if !slices.Contains(m.uriToNsNames[newURI], nsName) {
-		m.uriToNsNames[newURI] = append(m.uriToNsNames[newURI], nsName)
+	if m.uriToNsNames[newURI] == nil {
+		m.uriToNsNames[newURI] = make(map[string]struct{})
 	}
+	m.uriToNsNames[newURI][nsName] = struct{}{}
 
-	m.nsNameToURI[nsName] = newURI
 	return nil
 }
 
@@ -72,20 +70,22 @@ func (m *MemoryCache) Delete(_ context.Context, nsName string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if uri, ok := m.nsNameToURI[nsName]; ok {
-		m.uriToNsNames[uri] = removeFromSlice(m.uriToNsNames[uri], nsName)
+	if old, ok := m.byNsName[nsName]; ok {
+		uri := buildURI(&old)
+		delete(m.uriToNsNames[uri], nsName)
+
 		if len(m.uriToNsNames[uri]) == 0 {
 			delete(m.uriToNsNames, uri)
 		}
-		delete(m.nsNameToURI, nsName)
 	}
 
 	delete(m.byNsName, nsName)
+
 	return nil
 }
 
 // Get возвращает объект по uri (agentId/protocol/agentVersion) — ключ MCP сервера.
-// При коллизии (несколько объектов с одинаковым uri) возвращает первый добавленный.
+// При коллизии (несколько объектов с одинаковым uri) возвращает произвольный объект из множества.
 func (m *MemoryCache) Get(_ context.Context, uri string) (v1alpha2.AgentEntry, bool, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -95,8 +95,12 @@ func (m *MemoryCache) Get(_ context.Context, uri string) (v1alpha2.AgentEntry, b
 		return v1alpha2.AgentEntry{}, false, nil
 	}
 
-	// MVP: при коллизии (len(nsNames) > 1) возвращаем первый добавленный объект.
-	return m.byNsName[nsNames[0]], true, nil
+	// MVP: при коллизии (len(nsNames) > 1) возвращаем произвольный объект из множества.
+	for nsName := range nsNames {
+		return m.byNsName[nsName], true, nil
+	}
+
+	return v1alpha2.AgentEntry{}, false, nil
 }
 
 // List возвращает копии всех объектов. Никогда не возвращает nil срез.
@@ -108,15 +112,6 @@ func (m *MemoryCache) List(_ context.Context) ([]v1alpha2.AgentEntry, error) {
 	for _, obj := range m.byNsName {
 		result = append(result, obj)
 	}
-	return result, nil
-}
 
-// removeFromSlice удаляет первое вхождение val из slice.
-func removeFromSlice(slice []string, val string) []string {
-	for i, v := range slice {
-		if v == val {
-			return slices.Delete(slice, i, i+1)
-		}
-	}
-	return slice
+	return result, nil
 }
