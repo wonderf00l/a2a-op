@@ -2,7 +2,6 @@ package agententry
 
 import (
 	"context"
-	"fmt"
 	"sync"
 
 	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
@@ -12,53 +11,57 @@ import (
 //
 // Две карты обеспечивают O(1) для всех операций:
 //   - byNsName     — основное хранилище объектов, ключ контроллера (namespace/name)
-//   - uriToNsNames — индекс по бизнес-ключу (agentId/protocol/version),
+//   - keyToNsNames — индекс по бизнес-ключу EntryKey (учитываются коллизии вида "один ключ - несколько namespacedNames")
 type MemoryCache struct {
 	mu sync.RWMutex
 
-	byNsName     map[string]v1alpha2.AgentEntry // nsName → объект (копия)
-	uriToNsNames map[string]map[string]struct{} // uri → set of nsNames (учитываются коллизии вида "один uri - несколько namespacedNames")
+	byNsName     map[string]v1alpha2.AgentEntry  // nsName → объект (копия)
+	keyToNsNames map[EntryKey]map[string]struct{} // EntryKey → set of nsNames
 }
 
 // NewMemoryCache создаёт новый экземпляр MemoryCache.
 func NewMemoryCache() *MemoryCache {
 	return &MemoryCache{
 		byNsName:     make(map[string]v1alpha2.AgentEntry),
-		uriToNsNames: make(map[string]map[string]struct{}),
+		keyToNsNames: make(map[EntryKey]map[string]struct{}),
 	}
 }
 
-// buildURI формирует бизнес-ключ из полей spec объекта.
-func buildURI(obj *v1alpha2.AgentEntry) string {
-	return fmt.Sprintf("%s/%s/%s", obj.Spec.AgentId, obj.Spec.Protocol, obj.Spec.AgentVersion)
+// entryKeyFrom формирует EntryKey из полей spec объекта.
+func entryKeyFrom(obj *v1alpha2.AgentEntry) EntryKey {
+	return EntryKey{
+		AgentId:  obj.Spec.AgentId,
+		Protocol: obj.Spec.Protocol,
+		Version:  obj.Spec.AgentVersion,
+	}
 }
 
 // Upsert добавляет или обновляет запись. Ключ — nsName (namespace/name).
-// Корректно обрабатывает изменение uri при обновлении объекта.
+// Корректно обрабатывает изменение EntryKey при обновлении объекта.
 func (m *MemoryCache) Upsert(_ context.Context, nsName string, obj v1alpha2.AgentEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	newURI := buildURI(&obj)
+	newKey := entryKeyFrom(&obj)
 
-	// если nsName уже в кеше, вычисляем старый uri из хранимого объекта
+	// если nsName уже в кеше, вычисляем старый ключ из хранимого объекта
 	if old, ok := m.byNsName[nsName]; ok {
-		// uri изменился — убираем nsName из старого set
-		if oldURI := buildURI(&old); oldURI != newURI {
-			delete(m.uriToNsNames[oldURI], nsName)
+		// ключ изменился — убираем nsName из старого set
+		if oldKey := entryKeyFrom(&old); oldKey != newKey {
+			delete(m.keyToNsNames[oldKey], nsName)
 
-			if len(m.uriToNsNames[oldURI]) == 0 {
-				delete(m.uriToNsNames, oldURI)
+			if len(m.keyToNsNames[oldKey]) == 0 {
+				delete(m.keyToNsNames, oldKey)
 			}
 		}
 	}
 
 	m.byNsName[nsName] = obj
 
-	if m.uriToNsNames[newURI] == nil {
-		m.uriToNsNames[newURI] = make(map[string]struct{})
+	if m.keyToNsNames[newKey] == nil {
+		m.keyToNsNames[newKey] = make(map[string]struct{})
 	}
-	m.uriToNsNames[newURI][nsName] = struct{}{}
+	m.keyToNsNames[newKey][nsName] = struct{}{}
 
 	return nil
 }
@@ -71,11 +74,11 @@ func (m *MemoryCache) Delete(_ context.Context, nsName string) error {
 	defer m.mu.Unlock()
 
 	if old, ok := m.byNsName[nsName]; ok {
-		uri := buildURI(&old)
-		delete(m.uriToNsNames[uri], nsName)
+		key := entryKeyFrom(&old)
+		delete(m.keyToNsNames[key], nsName)
 
-		if len(m.uriToNsNames[uri]) == 0 {
-			delete(m.uriToNsNames, uri)
+		if len(m.keyToNsNames[key]) == 0 {
+			delete(m.keyToNsNames, key)
 		}
 	}
 
@@ -84,13 +87,13 @@ func (m *MemoryCache) Delete(_ context.Context, nsName string) error {
 	return nil
 }
 
-// Get возвращает объект по uri (agentId/protocol/agentVersion) — ключ MCP сервера.
-// При коллизии (несколько объектов с одинаковым uri) возвращает произвольный объект из множества.
-func (m *MemoryCache) Get(_ context.Context, uri string) (v1alpha2.AgentEntry, bool, error) {
+// Get возвращает объект по EntryKey — ключ MCP сервера.
+// При коллизии (несколько объектов с одинаковым ключом) возвращает произвольный объект из множества.
+func (m *MemoryCache) Get(_ context.Context, key EntryKey) (v1alpha2.AgentEntry, bool, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	nsNames, ok := m.uriToNsNames[uri]
+	nsNames, ok := m.keyToNsNames[key]
 	if !ok || len(nsNames) == 0 {
 		return v1alpha2.AgentEntry{}, false, nil
 	}

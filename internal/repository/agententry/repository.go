@@ -6,7 +6,8 @@ import (
 )
 
 // Reader — интерфейс чтения для MCP сервера.
-type Reader = repository.BaseReader[string, v1alpha2.AgentEntry]
+type Reader = repository.BaseReader[EntryKey, v1alpha2.AgentEntry]
 
 // Repository — полный интерфейс для контроллера.
-type Repository = repository.BaseRepository[string, v1alpha2.AgentEntry]
+// KRead=EntryKey (бизнес-ключ для Get), KWrite=string (nsName для Upsert/Delete).
+type Repository = repository.BaseRepository[EntryKey, string, v1alpha2.AgentEntry]

@@ -9,4 +9,4 @@ import (
 type Reader = repository.BaseReader[string, v1alpha2.AgentEntryAccessRuleSlice]
 
 // Repository — полный интерфейс для контроллера.
-type Repository = repository.BaseRepository[string, v1alpha2.AgentEntryAccessRuleSlice]
+type Repository = repository.BaseRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]

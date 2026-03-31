@@ -9,8 +9,10 @@ type BaseReader[K comparable, T any] interface {
 }
 
 // BaseRepository — универсальный интерфейс репозитория.
-type BaseRepository[K comparable, T any] interface {
-	BaseReader[K, T]
-	Upsert(ctx context.Context, key K, entry T) error
-	Delete(ctx context.Context, key K) error
+// KRead — ключ для Get (бизнес-ключ, например EntryKey).
+// KWrite — ключ для Upsert/Delete (внутренний ключ, например nsName string).
+type BaseRepository[KRead comparable, KWrite comparable, T any] interface {
+	BaseReader[KRead, T]
+	Upsert(ctx context.Context, key KWrite, entry T) error
+	Delete(ctx context.Context, key KWrite) error
 }

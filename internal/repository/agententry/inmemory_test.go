@@ -23,37 +23,42 @@ func makeEntry(k8sName, agentID, protocol, version string) v1alpha2.AgentEntry {
 	}
 }
 
+// mk — краткий конструктор EntryKey для читаемости тестов.
+func mk(agentID, protocol, version string) EntryKey {
+	return EntryKey{AgentId: agentID, Protocol: protocol, Version: version}
+}
+
 func TestMemoryCacheGet(t *testing.T) {
 	ctx := context.Background()
 
 	tests := []struct {
 		name      string
 		setup     func(c *MemoryCache)
-		uri       string
+		key       EntryKey
 		wantFound bool
 		wantName  string // ObjectMeta.Name — различаем объекты при коллизии
 	}{
 		{
-			name: "найден по uri",
+			name: "найден по ключу",
 			setup: func(c *MemoryCache) {
 				_ = c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0"))
 			},
-			uri:       "agent-1/A2A/1.0",
+			key:       mk("agent-1", "A2A", "1.0"),
 			wantFound: true,
 			wantName:  "foo",
 		},
 		{
 			name:      "не найден — пустой кеш",
 			setup:     func(c *MemoryCache) {},
-			uri:       "agent-1/A2A/1.0",
+			key:       mk("agent-1", "A2A", "1.0"),
 			wantFound: false,
 		},
 		{
-			name: "не найден — другой uri",
+			name: "не найден — другой ключ",
 			setup: func(c *MemoryCache) {
 				_ = c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0"))
 			},
-			uri:       "agent-2/A2A/1.0",
+			key:       mk("agent-2", "A2A", "1.0"),
 			wantFound: false,
 		},
 		{
@@ -62,7 +67,7 @@ func TestMemoryCacheGet(t *testing.T) {
 				_ = c.Upsert(ctx, "default/first", makeEntry("first", "agent-1", "A2A", "1.0"))
 				_ = c.Upsert(ctx, "default/second", makeEntry("second", "agent-1", "A2A", "1.0"))
 			},
-			uri:       "agent-1/A2A/1.0",
+			key:       mk("agent-1", "A2A", "1.0"),
 			wantFound: true,
 		},
 	}
@@ -72,7 +77,7 @@ func TestMemoryCacheGet(t *testing.T) {
 			c := NewMemoryCache()
 			tt.setup(c)
 
-			got, found, err := c.Get(ctx, tt.uri)
+			got, found, err := c.Get(ctx, tt.key)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantFound, found)
 			if tt.wantFound && tt.wantName != "" {
@@ -89,7 +94,7 @@ func TestMemoryCacheDelete(t *testing.T) {
 		name      string
 		setup     func(c *MemoryCache)
 		deleteKey string
-		checkURI  string
+		checkKey  EntryKey
 		wantFound bool
 		wantName  string // проверяем при коллизии, что остался правильный объект
 	}{
@@ -99,14 +104,14 @@ func TestMemoryCacheDelete(t *testing.T) {
 				_ = c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0"))
 			},
 			deleteKey: "default/foo",
-			checkURI:  "agent-1/A2A/1.0",
+			checkKey:  mk("agent-1", "A2A", "1.0"),
 			wantFound: false,
 		},
 		{
 			name:      "удаление несуществующего — нет ошибки",
 			setup:     func(c *MemoryCache) {},
 			deleteKey: "default/ghost",
-			checkURI:  "agent-1/A2A/1.0",
+			checkKey:  mk("agent-1", "A2A", "1.0"),
 			wantFound: false,
 		},
 		{
@@ -116,7 +121,7 @@ func TestMemoryCacheDelete(t *testing.T) {
 				_ = c.Upsert(ctx, "default/second", makeEntry("second", "agent-1", "A2A", "1.0"))
 			},
 			deleteKey: "default/first",
-			checkURI:  "agent-1/A2A/1.0",
+			checkKey:  mk("agent-1", "A2A", "1.0"),
 			wantFound: true,
 			wantName:  "second",
 		},
@@ -128,7 +133,7 @@ func TestMemoryCacheDelete(t *testing.T) {
 				_ = c.Delete(ctx, "default/first")
 			},
 			deleteKey: "default/second",
-			checkURI:  "agent-1/A2A/1.0",
+			checkKey:  mk("agent-1", "A2A", "1.0"),
 			wantFound: false,
 		},
 	}
@@ -141,7 +146,7 @@ func TestMemoryCacheDelete(t *testing.T) {
 			err := c.Delete(ctx, tt.deleteKey)
 			require.NoError(t, err)
 
-			got, found, err := c.Get(ctx, tt.checkURI)
+			got, found, err := c.Get(ctx, tt.checkKey)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantFound, found)
 			if tt.wantFound {
@@ -204,7 +209,7 @@ func TestMemoryCacheList(t *testing.T) {
 }
 
 // TestMemoryCacheUpsertIdempotent проверяет что повторный Upsert с тем же ключом
-// не дублирует запись в uriToNsNames.
+// не дублирует запись в keyToNsNames.
 func TestMemoryCacheUpsertIdempotent(t *testing.T) {
 	ctx := context.Background()
 	c := NewMemoryCache()
@@ -217,32 +222,32 @@ func TestMemoryCacheUpsertIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, result, 1)
 
-	_, found, err := c.Get(ctx, "agent-1/A2A/1.0")
+	_, found, err := c.Get(ctx, mk("agent-1", "A2A", "1.0"))
 	require.NoError(t, err)
 	require.True(t, found)
 }
 
 // TestMemoryCacheUpsertKeyChangeWithCollision проверяет критичный сценарий:
-// два объекта делят один uri, затем один из них меняет uri.
-// Второй объект должен остаться доступным по старому uri.
+// два объекта делят один EntryKey, затем один из них меняет ключ.
+// Второй объект должен остаться доступным по старому ключу.
 func TestMemoryCacheUpsertKeyChangeWithCollision(t *testing.T) {
 	ctx := context.Background()
 	c := NewMemoryCache()
 
-	// коллизия: foo и bar делят uri_A
+	// коллизия: foo и bar делят key_A
 	require.NoError(t, c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0")))
 	require.NoError(t, c.Upsert(ctx, "default/bar", makeEntry("bar", "agent-1", "A2A", "1.0")))
 
-	// foo меняет uri на uri_B
+	// foo меняет ключ на key_B
 	require.NoError(t, c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "2.0")))
 
-	// bar по-прежнему доступен через старый uri
-	_, found, err := c.Get(ctx, "agent-1/A2A/1.0")
+	// bar по-прежнему доступен через старый ключ
+	_, found, err := c.Get(ctx, mk("agent-1", "A2A", "1.0"))
 	require.NoError(t, err)
-	require.True(t, found, "bar должен остаться доступным по uri_A")
+	require.True(t, found, "bar должен остаться доступным по key_A")
 
-	// foo доступен через новый uri
-	_, found, err = c.Get(ctx, "agent-1/A2A/2.0")
+	// foo доступен через новый ключ
+	_, found, err = c.Get(ctx, mk("agent-1", "A2A", "2.0"))
 	require.NoError(t, err)
 	require.True(t, found)
 
@@ -252,8 +257,8 @@ func TestMemoryCacheUpsertKeyChangeWithCollision(t *testing.T) {
 	require.Len(t, result, 2)
 }
 
-// TestMemoryCacheUpsertKeyChange проверяет что при изменении uri объекта
-// старый uri удаляется из индекса, новый добавляется.
+// TestMemoryCacheUpsertKeyChange проверяет что при изменении EntryKey объекта
+// старый ключ удаляется из индекса, новый добавляется.
 func TestMemoryCacheUpsertKeyChange(t *testing.T) {
 	ctx := context.Background()
 	c := NewMemoryCache()
@@ -261,11 +266,11 @@ func TestMemoryCacheUpsertKeyChange(t *testing.T) {
 	require.NoError(t, c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0")))
 	require.NoError(t, c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "2.0")))
 
-	_, found, err := c.Get(ctx, "agent-1/A2A/1.0")
+	_, found, err := c.Get(ctx, mk("agent-1", "A2A", "1.0"))
 	require.NoError(t, err)
-	require.False(t, found, "старый uri должен быть недоступен")
+	require.False(t, found, "старый ключ должен быть недоступен")
 
-	got, found, err := c.Get(ctx, "agent-1/A2A/2.0")
+	got, found, err := c.Get(ctx, mk("agent-1", "A2A", "2.0"))
 	require.NoError(t, err)
 	require.True(t, found)
 	require.Equal(t, "foo", got.Name)
