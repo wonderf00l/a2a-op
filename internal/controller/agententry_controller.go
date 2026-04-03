@@ -55,14 +55,18 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	if err := r.Get(ctx, req.NamespacedName, &obj); err != nil {
 		if apierrors.IsNotFound(err) {
 			key := req.Namespace + "/" + req.Name
+
 			log.Info().Msg("объект не найден в k8s, удаляем из репозитория")
 			if dErr := r.Repo.Delete(ctx, key); dErr != nil {
 				log.Error().Err(dErr).Msg("не удалось удалить из репозитория")
 				return ctrl.Result{}, dErr
 			}
+
 			log.Info().Msg("объект удалён из репозитория")
+
 			return ctrl.Result{}, nil
 		}
+
 		return ctrl.Result{}, err
 	}
 
@@ -71,10 +75,12 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// Объект помечен на удаление — удаляем из репозитория.
 	if obj.DeletionTimestamp != nil {
 		log.Info().Msg("объект помечен на удаление, удаляем из репозитория")
+
 		if err := r.Repo.Delete(ctx, key); err != nil {
 			log.Error().Err(err).Msg("не удалось удалить из репозитория")
 			return ctrl.Result{}, err
 		}
+
 		log.Info().Msg("объект удалён из репозитория")
 		return ctrl.Result{}, nil
 	}
@@ -82,6 +88,7 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// Создание / обновление.
 	log.Info().Msg("сохраняем объект в репозиторий")
 	log.Trace().Interface("object", obj).Msg("содержимое объекта")
+
 	if err := r.Repo.Upsert(ctx, key, obj); err != nil {
 		log.Error().Err(err).Msg("не удалось сохранить объект в репозиторий")
 		obj.Status = v1alpha2.AgentEntryStatus{
@@ -89,9 +96,11 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			Message:            err.Error(),
 			ObservedGeneration: obj.Generation,
 		}
+
 		if sErr := r.Status().Update(ctx, &obj); sErr != nil {
 			log.Error().Err(sErr).Msg("не удалось обновить статус")
 		}
+
 		return ctrl.Result{}, err
 	}
 
@@ -99,12 +108,15 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		Phase:              v1alpha2.AgentEntryPhaseStored,
 		ObservedGeneration: obj.Generation,
 	}
+
 	if sErr := r.Status().Update(ctx, &obj); sErr != nil {
 		log.Error().Err(sErr).Msg("не удалось обновить статус")
+
 		return ctrl.Result{}, sErr
 	}
 
 	log.Info().Str("phase", string(obj.Status.Phase)).Msg("реконсиляция завершена")
+
 	return ctrl.Result{}, nil
 }
 

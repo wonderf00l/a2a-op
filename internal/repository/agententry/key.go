@@ -6,3 +6,9 @@ type EntryKey struct {
 	Protocol string
 	Version  string
 }
+
+// String возвращает строковое представление ключа для логирования.
+func (k EntryKey) String() string {
+	return k.AgentId + "/" + k.Protocol + "/" + k.Version
+}
+

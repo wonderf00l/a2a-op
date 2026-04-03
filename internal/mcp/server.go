@@ -17,7 +17,7 @@ import (
 // Server — MCP сервер, выставляющий AgentEntry как MCP resources.
 type Server struct {
 	httpSrv       *http.Server
-	agents        agententry.Reader
+	agentsReader  agententry.Reader
 	accessChecker *AccessChecker
 	addr          string
 	logger        zerolog.Logger
@@ -31,10 +31,10 @@ func NewServer(
 	logger zerolog.Logger,
 ) *Server {
 	return &Server{
-		agents:        agents,
-		accessChecker: &AccessChecker{rules: accessRules},
+		agentsReader:  agents,
+		accessChecker: &AccessChecker{rulesReader: accessRules},
 		addr:          addr,
-		logger:        logger,
+		logger:        logger.With().Str("component", "mcp").Logger(),
 	}
 }
 
@@ -43,9 +43,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s.httpSrv == nil {
 		return nil
 	}
+
 	if err := s.httpSrv.Shutdown(ctx); err != nil {
 		return fmt.Errorf("mcp: graceful shutdown: %w", err)
 	}
+
 	return nil
 }
 
@@ -55,8 +57,8 @@ func (s *Server) Start(ctx context.Context) error {
 		return fmt.Errorf("объявление tcp listener на адресе %s: %w", s.addr, err)
 	}
 
-	mcpServer := server.NewMCPServer("a2a-agent-registry", "v1alpha2")
-	registerResources(s)
+	mcpServer := server.NewMCPServer("a2a-agent-registry", "v1alpha2", server.WithHooks(&server.Hooks{}))
+	registerResources(s, mcpServer)
 
 	httpHandler := server.NewStreamableHTTPServer(mcpServer)
 	s.httpSrv = &http.Server{Handler: httpHandler}
