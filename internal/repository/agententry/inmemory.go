@@ -15,7 +15,7 @@ import (
 type MemoryCache struct {
 	mu sync.RWMutex
 
-	byNsName     map[string]v1alpha2.AgentEntry  // nsName → объект (копия)
+	byNsName     map[string]v1alpha2.AgentEntry
 	keyToNsNames map[EntryKey]map[string]struct{} // EntryKey → set of nsNames
 }
 
