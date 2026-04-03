@@ -2,7 +2,7 @@ package accessrule
 
 import (
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
-	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/threadsafe"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/pkg/threadsafe"
 )
 
 // MemoryCache — in-memory реализация Repository для AgentEntryAccessRuleSlice.
