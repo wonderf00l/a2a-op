@@ -23,7 +23,7 @@ func NewAccessChecker(rules accessrule.Reader) *AccessChecker {
 func (a *AccessChecker) CheckAccess(ctx context.Context, agentId, clientCN string) (bool, error) {
 	rules, err := a.rulesReader.List(ctx)
 	if err != nil {
-		return false, fmt.Errorf("accesschecker: список правил: %w", err)
+		return false, fmt.Errorf("accesschecker: list rules: %w", err)
 	}
 	for _, slice := range rules {
 		for _, rule := range slice.Spec.Rules {

@@ -1,0 +1,33 @@
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntry
+metadata:
+  name: weather-agent
+  namespace: default
+spec:
+  name: Weather Agent
+  description: Агент прогноза погоды
+  agentId: weather-agent
+  agentVersion: v1
+  protocol: A2A
+  transport:
+    type: REST
+    host: weather-agent.default.svc.cluster.local
+    port: 8080
+  agentCard: '{"name":"weather-agent","version":"v1","description":"Агент прогноза погоды","capabilities":["forecast","current"]}'
+---
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntry
+metadata:
+  name: calc-agent
+  namespace: default
+spec:
+  name: Calc Agent
+  description: Агент калькулятора
+  agentId: calc-agent
+  agentVersion: v2
+  protocol: A2A
+  transport:
+    type: REST
+    host: calc-agent.default.svc.cluster.local
+    port: 8080
+  agentCard: '{"name":"calc-agent","version":"v2","description":"Агент калькулятора","capabilities":["add","subtract","multiply","divide"]}'

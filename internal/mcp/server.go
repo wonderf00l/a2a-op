@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/rs/zerolog"
 
@@ -58,6 +59,17 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 
 	mcpServer := server.NewMCPServer("a2a-agent-registry", "v1alpha2", server.WithHooks(&server.Hooks{}))
+
+	mcpServer.GetHooks().AddAfterInitialize(
+		func(_ context.Context, _ any, message *mcp.InitializeRequest, _ *mcp.InitializeResult) {
+			s.logger.Debug().
+				Str("handler", "initialize").
+				Str("clientName", message.Params.ClientInfo.Name).
+				Str("clientVersion", message.Params.ClientInfo.Version).
+				Str("protocolVersion", message.Params.ProtocolVersion).
+				Msg("инициализация соединения")
+		})
+
 	registerResources(s, mcpServer)
 
 	httpHandler := server.NewStreamableHTTPServer(mcpServer)

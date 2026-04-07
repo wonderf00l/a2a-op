@@ -242,6 +242,7 @@ func main() {
 	// Контекст завершён — останавливаем MCP сервер
 	shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+
 	if err := mcpSrv.Shutdown(shutCtx); err != nil {
 		zl.Error().Err(err).Msg("Failed to shutdown MCP server")
 	}

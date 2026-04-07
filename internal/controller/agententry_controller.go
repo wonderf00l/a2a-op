@@ -124,9 +124,12 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 func (r *AgentEntryReconciler) SetupWithManager(mgr ctrl.Manager, namespaces []string) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1alpha2.AgentEntry{}).
-		WithEventFilter(predicate.NewPredicateFuncs(func(obj client.Object) bool {
-			return slices.Contains(namespaces, obj.GetNamespace())
-		})).
+		WithEventFilter(predicate.And(
+			predicate.GenerationChangedPredicate{},
+			predicate.NewPredicateFuncs(func(obj client.Object) bool {
+				return slices.Contains(namespaces, obj.GetNamespace())
+			}),
+		)).
 		Named("agententry").
 		Complete(r)
 }
