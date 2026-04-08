@@ -1,0 +1,16 @@
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntry
+metadata:
+  name: compound-agent
+  namespace: test
+spec:
+  name: Compound CN Test Agent
+  description: Агент для проверки составного CN в правилах доступа
+  agentId: compound-agent
+  agentVersion: v1
+  protocol: A2A
+  transport:
+    type: REST
+    host: compound-agent.test.svc.cluster.local
+    port: 8080
+  agentCard: '{"name":"compound-agent","version":"v1","description":"e2e test agent for compound CN"}'

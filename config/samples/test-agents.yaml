@@ -1,0 +1,51 @@
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntry
+metadata:
+  name: translator
+  namespace: test
+spec:
+  name: Translator Agent
+  description: Агент перевода текста
+  agentId: translator
+  agentVersion: v1
+  protocol: ACP
+  transport:
+    type: JSONRPC
+    host: translator.test.svc.cluster.local
+    port: 9090
+    basePath: /rpc
+  agentCard: '{"name":"translator","version":"v1","description":"Агент перевода текста","capabilities":["translate","detect-language"]}'
+# ---
+# apiVersion: ai.synapse.sber/v1alpha2
+# kind: AgentEntry
+# metadata:
+#   name: nlp-agent
+#   namespace: test
+# spec:
+#   name: NLP Agent
+#   description: Агент обработки естественного языка
+#   agentId: nlp-agent
+#   agentVersion: v3
+#   protocol: LAP
+#   transport:
+#     type: gRPC
+#     host: nlp-agent.test.svc.cluster.local
+#     port: 50051
+#   agentCard: '{"name":"nlp-agent","version":"v3","description":"Агент обработки естественного языка","capabilities":["tokenize","classify","ner"]}'
+# ---
+# apiVersion: ai.synapse.sber/v1alpha2
+# kind: AgentEntry
+# metadata:
+#   name: data-agent
+#   namespace: test
+# spec:
+#   name: Data Agent
+#   description: Агент обработки данных
+#   agentId: data-agent
+#   agentVersion: v1
+#   protocol: A2A
+#   transport:
+#     type: REST
+#     host: data-agent.test.svc.cluster.local
+#     port: 8080
+#   agentCard: '{"name":"data-agent","version":"v1","description":"Агент обработки данных","capabilities":["query","transform"]}'

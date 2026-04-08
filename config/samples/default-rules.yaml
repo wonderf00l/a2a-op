@@ -1,0 +1,19 @@
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntryAccessRuleSlice
+metadata:
+  name: default-rules
+  namespace: default
+spec:
+  rules:
+    - agentEntry:
+        agentId: weather-agent
+        agentVersion: v1
+        protocol: A2A
+      accessList:
+        - CI11111111
+    - agentEntry:
+        agentId: calc-agent
+        agentVersion: v2
+        protocol: A2A
+      accessList:
+        - CI22222222
