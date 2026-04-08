@@ -59,16 +59,3 @@ Select containerOrchestrationSystem
 {{- define "a2a.containerOrchestrationSystem" -}}
 {{- default "k8s" .Values.global.containerOrchestrationSystem }}
 {{- end }}
-
-{{/*
-Helper для замены property placeholders в yaml DSL роута на значения из .properties файла 
-*/}}
-{{- define "replacePlaceholders" -}}
-{{- $template := index . 0 -}}
-{{- $replacements := index . 1 -}}
-{{- range $key, $val := $replacements -}}
-  {{- $placeholder := printf "{{%s}}" $key -}}
-  {{- $template = $template | replace $placeholder (toString $val) -}}  
-{{- end -}}
-{{- $template }}
-{{- end }}
