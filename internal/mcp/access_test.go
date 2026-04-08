@@ -12,6 +12,30 @@ import (
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule/mocks"
 )
 
+func TestMatchesClientCN(t *testing.T) {
+	tests := []struct {
+		name     string
+		entry    string
+		clientCN string
+		want     bool
+	}{
+		{"одиночный CI совпадает точно", "CI11111111", "CI11111111", true},
+		{"одиночный CI не совпадает", "CI11111111", "CI22222222", false},
+		{"одиночный CI совпадает в составном clientCN", "CI11111111", "CI11111111-CI00000110", true},
+		{"одиночный CI не совпадает в составном clientCN", "CI99999999", "CI11111111-CI00000110", false},
+		{"составной: оба CI в clientCN", "CI11111111,CI00000110", "CI11111111-CI00000110", true},
+		{"составной: только первый CI в clientCN", "CI11111111,CI00000110", "CI11111111-CI99999999", false},
+		{"составной: только второй CI в clientCN", "CI99999999,CI00000110", "CI11111111-CI00000110", false},
+		{"составной: ни один не совпадает", "CI99999999,CI88888888", "CI11111111-CI00000110", false},
+		{"пробелы вокруг запятой", "CI11111111, CI00000110", "CI11111111-CI00000110", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, matchesClientCN(tc.entry, tc.clientCN))
+		})
+	}
+}
+
 func TestAccessChecker_CheckAccess(t *testing.T) {
 	const (
 		agentID  = "agent-001"

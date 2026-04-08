@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/go-logr/zerologr v1.2.3
-	github.com/mark3labs/mcp-go v0.46.0
+	github.com/mark3labs/mcp-go v0.47.0
 	github.com/onsi/ginkgo/v2 v2.27.2
 	github.com/onsi/gomega v1.38.2
 	github.com/rs/zerolog v1.34.0

@@ -50,8 +50,7 @@ func (s *Server) handleReadResource(ctx context.Context, req mcp.ReadResourceReq
 		return nil, fmt.Errorf("extracting client CN from header %s: %w", rawCN, err)
 	}
 
-	log := s.logger.With().Str("handler", "resources/read").Str("uri", req.Params.URI).Str("cn", cn).Logger()
-	log.Debug().Msg("запрос карточки агента")
+	s.logger.Debug().Str("handler", "resources/read").Str("cn", cn).Str("uri", req.Params.URI).Msg("запрос карточки агента")
 
 	key, err := parseAgentURI(req.Params.URI)
 	if err != nil {
@@ -94,8 +93,7 @@ func (s *Server) handleListResources(
 		return
 	}
 
-	log := s.logger.With().Str("handler", "resources/list").Str("cn", cn).Logger()
-	log.Debug().Msg("запрос списка AgentEntry")
+	s.logger.Debug().Str("handler", "resources/list").Str("cn", cn).Msg("запрос списка AgentEntry")
 
 	entries, err := s.agentsReader.List(ctx)
 	if err != nil {

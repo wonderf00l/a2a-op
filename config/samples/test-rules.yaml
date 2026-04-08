@@ -11,7 +11,7 @@ spec:
         protocol: ACP
       accessList:
         - CI11111111
-        - CI33333333
+        - "CI33333333,CI00000110"
     - agentEntry:
         agentId: nlp-agent
         agentVersion: v3
