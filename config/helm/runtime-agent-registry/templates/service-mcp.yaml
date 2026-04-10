@@ -1,0 +1,22 @@
+{{- if .Values.mcp.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" . }}-mcp-service
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "runtime-agent-registry.labels" . | nindent 4 }}
+  {{- with .Values.mcp.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.mcp.service.type }}
+  selector:
+    {{- include "runtime-agent-registry.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: mcp
+    port: {{ .Values.mcp.port }}
+    targetPort: mcp
+    protocol: TCP
+{{- end }}

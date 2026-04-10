@@ -1,0 +1,240 @@
+{{- if .Values.crds.install }}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.1
+  name: agententries.ai.synapse.sber
+spec:
+  group: ai.synapse.sber
+  names:
+    kind: AgentEntry
+    listKind: AgentEntryList
+    plural: agententries
+    shortNames:
+    - ae
+    singular: agententry
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.agentId
+      name: AgentId
+      type: string
+    - jsonPath: .spec.agentVersion
+      name: Version
+      type: string
+    - jsonPath: .spec.protocol
+      name: Protocol
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha2
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              agentCard:
+                minLength: 1
+                type: string
+              agentId:
+                minLength: 1
+                type: string
+              agentVersion:
+                minLength: 1
+                type: string
+              description:
+                type: string
+              exportTo:
+                items:
+                  type: string
+                type: array
+              name:
+                minLength: 1
+                type: string
+              protocol:
+                enum:
+                - A2A
+                - ACP
+                - LAP
+                type: string
+              transport:
+                properties:
+                  basePath:
+                    type: string
+                  host:
+                    minLength: 1
+                    type: string
+                  port:
+                    format: int32
+                    maximum: 65535
+                    minimum: 1
+                    type: integer
+                  type:
+                    enum:
+                    - REST
+                    - JSONRPC
+                    - gRPC
+                    type: string
+                required:
+                - host
+                - port
+                - type
+                type: object
+            required:
+            - agentCard
+            - agentId
+            - agentVersion
+            - description
+            - name
+            - protocol
+            - transport
+            type: object
+          status:
+            properties:
+              message:
+                type: string
+              observedGeneration:
+                format: int64
+                type: integer
+              phase:
+                enum:
+                - Stored
+                - Failed
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.1
+  name: agententryaccessruleslices.ai.synapse.sber
+spec:
+  group: ai.synapse.sber
+  names:
+    kind: AgentEntryAccessRuleSlice
+    listKind: AgentEntryAccessRuleSliceList
+    plural: agententryaccessruleslices
+    shortNames:
+    - aears
+    singular: agententryaccessruleslice
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha2
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              exportTo:
+                items:
+                  type: string
+                type: array
+              rules:
+                items:
+                  properties:
+                    accessList:
+                      items:
+                        type: string
+                      minItems: 1
+                      type: array
+                    agentEntry:
+                      properties:
+                        agentId:
+                          minLength: 1
+                          type: string
+                        agentVersion:
+                          type: string
+                        protocol:
+                          enum:
+                          - A2A
+                          - ACP
+                          - LAP
+                          type: string
+                      required:
+                      - agentId
+                      type: object
+                  required:
+                  - accessList
+                  - agentEntry
+                  type: object
+                minItems: 1
+                type: array
+            required:
+            - rules
+            type: object
+          status:
+            properties:
+              message:
+                type: string
+              observedGeneration:
+                format: int64
+                type: integer
+              phase:
+                enum:
+                - Stored
+                - Failed
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+{{- end }}
