@@ -1,0 +1,52 @@
+nameOverride: ""
+fullnameOverride: ""
+
+registry: ""
+registry_path: ""
+sha256:
+pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+# Конфигурация оператора
+config:
+  watchNamespaces: [default, test] # обязательно — список namespace для watch, минимум 1
+  logLevel: "debug" # уровень логирования: trace, debug, info, warn, error
+
+# Включить leader election (нужен при replicaCount > 1)
+leaderElect: false
+
+# Установить CRD через чарт (по умолчанию CRD устанавливаются отдельно)
+crds:
+  install: false
+
+# Адреса служебных endpoints (передаются как CLI-аргументы)
+healthProbeAddr: ":8081"
+metricsAddr: "0"
+
+# MCP сервер
+mcp:
+  port: 8090
+  service:
+    enabled: true
+    type: ClusterIP
+    annotations: {}
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 128Mi
+  requests:
+    cpu: 10m
+    memory: 64Mi
+
+securityContext: {}
+podSecurityContext: {}
+
+podAnnotations: {}
+podLabels: {}

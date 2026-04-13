@@ -1,10 +1,10 @@
 nameOverride: ""
 fullnameOverride: ""
 
-registry: "portal.works.prod.sbt:8999"
-registry_path: "/sbt/ci90000087_asgtmq/hub/runtime-agent-registry"
-sha256: sha256:506d7093fd9776ee6839ed09cd1ffcb361b362d670cdd9af7919a9291bc975ad
-pullPolicy: IfNotPresent
+registry: ""
+registry_path: ""
+sha256: ""
+pullPolicy: Always
 
 replicaCount: 1
 
@@ -15,7 +15,7 @@ serviceAccount:
 
 # Конфигурация оператора
 config:
-  watchNamespaces: [agent-reg-test, a2a-crd-test] # обязательно — список namespace для watch, минимум 1
+  watchNamespaces: [a2a-crd] # обязательно — список namespace для watch, минимум 1
   logLevel: "debug" # уровень логирования: trace, debug, info, warn, error
 
 # Включить leader election (нужен при replicaCount > 1)
@@ -23,7 +23,7 @@ leaderElect: false
 
 # Установить CRD через чарт (по умолчанию CRD устанавливаются отдельно)
 crds:
-  install: false
+  install: true
 
 # Адреса служебных endpoints (передаются как CLI-аргументы)
 healthProbeAddr: ":8081"
@@ -42,7 +42,7 @@ resources:
     cpu: 500m
     memory: 128Mi
   requests:
-    cpu: 10m
+    cpu: 100m
     memory: 64Mi
 
 securityContext: {}
