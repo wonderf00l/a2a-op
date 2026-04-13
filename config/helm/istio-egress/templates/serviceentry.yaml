@@ -1,0 +1,21 @@
+apiVersion: networking.istio.io/v1beta1
+kind: ServiceEntry
+metadata:
+  name: {{ include "istio-egress.fullname" . }}-mcp
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Виртуальный hostname, по которому busybox обращается к MCP серверу.
+  # Istio перехватывает трафик на этот хост и маршрутизирует через egress gateway.
+  hosts:
+  - {{ .Values.mcpHost }}
+  ports:
+  - number: {{ .Values.mcpPort }}
+    name: http
+    protocol: HTTP
+  location: MESH_EXTERNAL
+  # DNS resolution: Istio разрешает адреса из endpoints через DNS кластера
+  resolution: DNS
+  endpoints:
+  - address: {{ .Values.ingressGateway.host }}
+    ports:
+      http: {{ .Values.ingressGateway.port }}

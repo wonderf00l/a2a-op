@@ -1,0 +1,21 @@
+replicaCount: 1
+
+image:
+  pullPolicy: IfNotPresent
+
+# Виртуальный hostname MCP сервера — должен совпадать с demo-istio-egress.mcpHost
+mcpHost: mcp.demo.local
+mcpPort: 8090
+
+resources: {}
+
+# Security context для пода — требуется в OpenShift чтобы Istio sidecar мог читать
+# сертификаты из /var/run/secrets/istio/ (pilot-agent запускается от uid 1337)
+podSecurityContext:
+  fsGroup: 1337
+  runAsGroup: 1337
+  runAsUser: 1337
+
+podAnnotations:
+  # Включить Istio sidecar injection для перехвата трафика
+  sidecar.istio.io/inject: "true"

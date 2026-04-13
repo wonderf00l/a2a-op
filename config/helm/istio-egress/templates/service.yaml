@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "istio-egress.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "istio-egress.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    istio: {{ .Values.gateway.label }}
+  ports:
+  - name: http-mcp
+    port: {{ .Values.mcpPort }}
+    targetPort: {{ .Values.mcpPort }}
+    protocol: TCP

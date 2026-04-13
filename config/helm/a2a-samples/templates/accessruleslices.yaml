@@ -1,0 +1,26 @@
+{{- range .Values.accessRuleSlices }}
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntryAccessRuleSlice
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  {{- if .spec.exportTo }}
+  exportTo:
+    {{- toYaml .spec.exportTo | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .spec.rules }}
+    - agentEntry:
+        agentId: {{ .agentEntry.agentId }}
+        {{- if .agentEntry.agentVersion }}
+        agentVersion: {{ .agentEntry.agentVersion | quote }}
+        {{- end }}
+        {{- if .agentEntry.protocol }}
+        protocol: {{ .agentEntry.protocol }}
+        {{- end }}
+      accessList:
+        {{- toYaml .accessList | nindent 8 }}
+    {{- end }}
+---
+{{- end }}

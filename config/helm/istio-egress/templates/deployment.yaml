@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "istio-egress.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "istio-egress.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.gateway.replicaCount }}
+  selector:
+    matchLabels:
+      istio: {{ .Values.gateway.label }}
+  template:
+    metadata:
+      labels:
+        {{- include "istio-egress.selectorLabels" . | nindent 8 }}
+        # Метка для выбора этого пода в Gateway CR (spec.selector)
+        istio: {{ .Values.gateway.label }}
+        # Указывает на ревизию istiod (вместо дефолтного istiod.istio-system.svc)
+        istio.io/rev: {{ .Values.gateway.revision | quote }}
+        sidecar.istio.io/inject: "true"
+      annotations:
+        # Istio подставит образ и сконфигурирует envoy как egress gateway
+        inject.istio.io/templates: gateway
+    spec:
+      serviceAccountName: {{ include "istio-egress.serviceAccountName" . }}
+      containers:
+      - name: istio-proxy
+        # "auto" — Istio webhook заменяет на актуальный образ прокси при инжекции
+        image: auto
+        resources:
+          {{- toYaml .Values.gateway.resources | nindent 10 }}
