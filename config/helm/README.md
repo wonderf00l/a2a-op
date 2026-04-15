@@ -44,10 +44,27 @@ mcpPort: 8090
 ```
 
 Имя MCP сервиса в `istio-ingress/values.yaml` зависит от release name контроллера:
+
 ```yaml
 mcpService:
   name: runtime-agent-registry-mcp-service  # {release-name}-mcp-service
 ```
+
+---
+
+## Подготовка namespace
+
+Создать namespace'ы (если не существуют) и навесить метку ревизии Istio:
+
+```bash
+kubectl create namespace a2a-server --dry-run=client -o yaml | kubectl apply -f -
+kubectl label namespace a2a-server istio.io/rev=istio-system --overwrite
+
+kubectl create namespace a2a-client --dry-run=client -o yaml | kubectl apply -f -
+kubectl label namespace a2a-client istio.io/rev=istio-system --overwrite
+```
+
+Метка `istio.io/rev=istio-system` активирует mutating webhook — без неё sidecar не инжектируется.
 
 ---
 
@@ -115,4 +132,19 @@ kubectl logs -n istio-system deploy/istio-egressgateway | grep mcp.demo.local
 # Посмотреть Istio ресурсы
 kubectl get serviceentry,gateway,virtualservice,destinationrule -n a2a-client
 kubectl get gateway,virtualservice -n a2a-server
+```
+
+---
+
+## Удаление
+
+```bash
+helm uninstall a2a-client -n a2a-client
+helm uninstall istio-egress -n a2a-client
+helm uninstall istio-ingress -n a2a-server
+helm uninstall a2a-samples -n a2a-server
+helm uninstall runtime-agent-registry -n a2a-server
+
+kubectl delete namespace a2a-client
+kubectl delete namespace a2a-server
 ```

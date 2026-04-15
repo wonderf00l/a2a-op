@@ -141,6 +141,20 @@
     },
     "podLabels": {
       "type": "object"
+    },
+    "istio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "Ревизия istiod; если задана — добавляет метку istio.io/rev на под"
+        },
+        "inject": {
+          "type": "boolean",
+          "description": "Включить sidecar injection (sidecar.istio.io/inject: \"true\")"
+        }
+      }
     }
   }
 }

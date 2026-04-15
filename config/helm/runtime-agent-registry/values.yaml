@@ -1,10 +1,10 @@
 nameOverride: ""
 fullnameOverride: ""
 
-registry: ""
-registry_path: ""
-sha256: ""
-pullPolicy: Always
+registry: portal.works.prod.sbt:8999
+registry_path: /sbt_docker/ci90000087_asgtmq/runtime-agent-registry
+sha256: sha256:f72e3f20b248a3aa50bcd92a4c7d5d0a03aa1be4950e6386fef7360f8f374c1e
+pullPolicy: IfNotPresent
 
 replicaCount: 1
 
@@ -15,7 +15,7 @@ serviceAccount:
 
 # Конфигурация оператора
 config:
-  watchNamespaces: [a2a-crd] # обязательно — список namespace для watch, минимум 1
+  watchNamespaces: [a2a-crd, a2a-server] # обязательно — список namespace для watch, минимум 1
   logLevel: "debug" # уровень логирования: trace, debug, info, warn, error
 
 # Включить leader election (нужен при replicaCount > 1)
@@ -23,7 +23,7 @@ leaderElect: false
 
 # Установить CRD через чарт (по умолчанию CRD устанавливаются отдельно)
 crds:
-  install: false
+  install: true
 
 # Адреса служебных endpoints (передаются как CLI-аргументы)
 healthProbeAddr: ":8081"
@@ -50,3 +50,10 @@ podSecurityContext: {}
 
 podAnnotations: {}
 podLabels: {}
+
+# Конфигурация Istio
+istio:
+  # Если задана — добавляет метку istio.io/rev на под
+  revision: "istio-system"
+  # Включить sidecar injection — добавляет метку sidecar.istio.io/inject: "true"
+  inject: true

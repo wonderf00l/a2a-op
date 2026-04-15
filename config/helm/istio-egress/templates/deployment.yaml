@@ -16,8 +16,10 @@ spec:
         {{- include "istio-egress.selectorLabels" . | nindent 8 }}
         # Метка для выбора этого пода в Gateway CR (spec.selector)
         istio: {{ .Values.gateway.label }}
+        {{- if .Values.gateway.revision }}
         # Указывает на ревизию istiod (вместо дефолтного istiod.istio-system.svc)
         istio.io/rev: {{ .Values.gateway.revision | quote }}
+        {{- end }}
         sidecar.istio.io/inject: "true"
       annotations:
         # Istio подставит образ и сконфигурирует envoy как egress gateway

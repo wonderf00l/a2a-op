@@ -2,6 +2,11 @@
 mcpHost: mcp.demo.local
 mcpPort: 8090
 
+# Синтетический IP для ServiceEntry addresses — нужен при ISTIO_META_DNS_AUTO_ALLOCATE=false,
+# чтобы Istio DNS proxy мог вернуть адрес при резолвинге mcpHost.
+# Должен быть уникальным в mesh; диапазон 240.240.0.0/16 зарезервирован и безопасен.
+mcpVirtualIP: "240.240.0.1"
+
 serviceAccount:
   create: true
   name: ""
@@ -14,7 +19,8 @@ gateway:
   # Метка, по которой Gateway CR выбирает этот под (spec.selector в gateway.yaml)
   label: egressgateway
   # Ревизия istiod: kubectl get pod -n istio-system -l app=istiod --show-labels
-  revision: "istio-system"
+  # Если пусто — метка istio.io/rev не добавляется
+  revision: ""
   resources:
     requests:
       cpu: 100m

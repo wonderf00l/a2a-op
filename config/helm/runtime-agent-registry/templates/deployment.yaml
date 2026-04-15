@@ -12,14 +12,25 @@ spec:
       {{- include "runtime-agent-registry.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
       annotations:
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
+        {{- if .Values.istio.inject }}
+        # Исключаем порт 443 из перехвата sidecar — K8s controller-runtime подключается
+        # к API серверу (10.96.0.1:443); без этого трафик уходит в BlackHoleCluster
+        traffic.sidecar.istio.io/excludeOutboundPorts: "443"
+        {{- end }}
       labels:
         {{- include "runtime-agent-registry.selectorLabels" . | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.istio.revision }}
+        istio.io/rev: {{ .Values.istio.revision | quote }}
+        {{- end }}
+        {{- if .Values.istio.inject }}
+        sidecar.istio.io/inject: "true"
         {{- end }}
     spec:
       serviceAccountName: {{ include "runtime-agent-registry.serviceAccountName" . }}
@@ -28,6 +39,11 @@ spec:
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
+        {{- if .Values.istio.inject }}
+        # fsGroup: 1337 — pilot-agent внутри istio-proxy читает /var/run/secrets/istio/root-cert.pem
+        # от GID 1337; без этого поля projected volume недоступен и sidecar падает с permission denied
+        fsGroup: 1337
+        {{- end }}
       containers:
       - name: manager
         image: {{ include "runtime-agent-registry.image" . }}
