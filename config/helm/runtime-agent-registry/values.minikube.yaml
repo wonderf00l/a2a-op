@@ -32,6 +32,7 @@ metricsAddr: "0"
 # MCP сервер
 mcp:
   port: 8090
+  addr: ":8090"
   service:
     enabled: true
     type: ClusterIP

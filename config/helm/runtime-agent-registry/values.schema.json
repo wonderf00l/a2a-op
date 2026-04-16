@@ -96,7 +96,13 @@
         "port": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 65535
+          "maximum": 65535,
+          "description": "Порт MCP сервера — используется для containerPort и Service"
+        },
+        "addr": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Адрес MCP сервера для Go-конфига (mcpAddr), например \":8090\""
         },
         "service": {
           "type": "object",
@@ -130,11 +136,11 @@
     },
     "securityContext": {
       "type": "object",
-      "description": "Дополнительные container security settings. Обязательные поля (allowPrivilegeEscalation=false, readOnlyRootFilesystem=true, capabilities.drop=ALL) захардкожены в шаблоне."
+      "description": "Container security context — передаётся напрямую в spec.containers[].securityContext."
     },
     "podSecurityContext": {
       "type": "object",
-      "description": "Дополнительные pod security settings. Обязательные поля (runAsNonRoot=true, seccompProfile=RuntimeDefault) захардкожены в шаблоне."
+      "description": "Pod security context — передаётся напрямую в spec.securityContext."
     },
     "podAnnotations": {
       "type": "object"
