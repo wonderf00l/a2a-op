@@ -36,18 +36,11 @@ spec:
       serviceAccountName: {{ include "runtime-agent-registry.serviceAccountName" . }}
       terminationGracePeriodSeconds: 10
       securityContext:
-        runAsNonRoot: true
-        seccompProfile:
-          type: RuntimeDefault
-        {{- if .Values.istio.inject }}
-        # fsGroup: 1337 — pilot-agent внутри istio-proxy читает /var/run/secrets/istio/root-cert.pem
-        # от GID 1337; без этого поля projected volume недоступен и sidecar падает с permission denied
-        fsGroup: 1337
-        {{- end }}
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
       - name: manager
         image: {{ include "runtime-agent-registry.image" . }}
-        imagePullPolicy: {{ .Values.pullPolicy }}
+        imagePullPolicy: {{ .Values.pullPolicy | default "Always" }}
         command:
         - /manager
         args:
@@ -62,11 +55,7 @@ spec:
           containerPort: {{ .Values.mcp.port }}
           protocol: TCP
         securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-            - ALL
+          {{- toYaml .Values.securityContext | nindent 10 }}
         livenessProbe:
           httpGet:
             path: /healthz

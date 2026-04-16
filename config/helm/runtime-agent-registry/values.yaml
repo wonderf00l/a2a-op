@@ -15,8 +15,8 @@ serviceAccount:
 
 # Конфигурация оператора
 config:
-  watchNamespaces: [a2a-crd, a2a-server] # обязательно — список namespace для watch, минимум 1
-  logLevel: "debug" # уровень логирования: trace, debug, info, warn, error
+  watchNamespaces: [] # обязательно — список namespace для watch, минимум 1; задаётся при установке
+  logLevel: "info" # уровень логирования: trace, debug, info, warn, error
 
 # Включить leader election (нужен при replicaCount > 1)
 leaderElect: false
@@ -32,6 +32,7 @@ metricsAddr: "0"
 # MCP сервер
 mcp:
   port: 8090
+  addr: ":8090" # адрес для Go-конфига (mcpAddr); port используется для containerPort и Service
   service:
     enabled: true
     type: ClusterIP
@@ -45,8 +46,23 @@ resources:
     cpu: 100m
     memory: 64Mi
 
-securityContext: {}
-podSecurityContext: {}
+securityContext:
+  capabilities:
+    drop: [ALL]
+  privileged: false
+  runAsUser: 13337
+  runAsGroup: 13337
+  runAsNonRoot: true
+  readOnlyRootFilesystem: false
+  allowPrivilegeEscalation: false
+  seccompProfile:
+    type: RuntimeDefault
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+  fsGroup: 13337
 
 podAnnotations: {}
 podLabels: {}
