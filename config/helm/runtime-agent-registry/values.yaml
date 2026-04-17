@@ -23,7 +23,7 @@ leaderElect: false
 
 # Установить CRD через чарт (по умолчанию CRD устанавливаются отдельно)
 crds:
-  install: true
+  install: false
 
 # Адреса служебных endpoints (передаются как CLI-аргументы)
 healthProbeAddr: ":8081"
