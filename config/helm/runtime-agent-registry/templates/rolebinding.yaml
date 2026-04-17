@@ -1,0 +1,18 @@
+{{- range .Values.config.watchNamespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" $ }}
+  namespace: {{ . }}
+  labels:
+    {{- include "runtime-agent-registry.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "runtime-agent-registry.fullname" $ }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "runtime-agent-registry.serviceAccountName" $ }}
+  namespace: {{ $.Release.Namespace }}
+{{- end }}

@@ -1,0 +1,27 @@
+{{- range .Values.config.watchNamespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" $ }}
+  namespace: {{ . }}
+  labels:
+    {{- include "runtime-agent-registry.labels" $ | nindent 4 }}
+rules:
+- apiGroups:
+  - ai.synapse.sber
+  resources:
+  - agententries
+  - agententryaccessruleslices
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ai.synapse.sber
+  resources:
+  - agententries/status
+  - agententryaccessruleslices/status
+  verbs:
+  - update
+{{- end }}
