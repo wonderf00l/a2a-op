@@ -3,6 +3,39 @@
   "type": "object",
   "required": ["registry", "registry_path", "sha256", "config"],
   "additionalProperties": true,
+  "if": {
+    "required": ["istio"],
+    "properties": {
+      "istio": {
+        "type": "object",
+        "required": ["egress"],
+        "properties": {
+          "egress": {
+            "type": "object",
+            "required": ["enabled"],
+            "properties": {
+              "enabled": { "const": true }
+            }
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "required": ["registry_path_istio", "sha256_istio"],
+    "properties": {
+      "registry_path_istio": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Путь к образу istio-proxy в реестре"
+      },
+      "sha256_istio": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Digest образа istio-proxy"
+      }
+    }
+  },
   "properties": {
     "nameOverride": {
       "type": "string"

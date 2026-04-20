@@ -1,14 +1,12 @@
 nameOverride: ""
 fullnameOverride: ""
 
-registry: portal.works.prod.sbt:8999
-registry_path: /sbt_docker/ci90000087_asgtmq/runtime-agent-registry
-sha256: sha256:f72e3f20b248a3aa50bcd92a4c7d5d0a03aa1be4950e6386fef7360f8f374c1e
+registry:
+registry_path:
+sha256:
 
-# todo: check if egress enabled
-# portal.works.prod.sbt:8999/sbt_docker/ci90000162_syigeg/istio_se/proxyv2:6.2.0-178
-registry_path_istio: /sbt_docker/ci90000162_syigeg/istio_se/proxyv2
-sha256_istio: sha256:8da687c37afcf3da06276c0b127852f1ae0e86143bce433d4785363beadcd1cc
+registry_path_istio:
+sha256_istio:
 pullPolicy: IfNotPresent
 
 replicaCount: 1
@@ -27,7 +25,6 @@ config:
 leaderElect: false
 
 # Установить CRD через чарт (по умолчанию CRD устанавливаются отдельно)
-# todo skip if installed
 crds:
   install: true
 
