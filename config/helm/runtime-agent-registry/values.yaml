@@ -4,11 +4,10 @@ fullnameOverride: ""
 registry:
 registry_path:
 sha256:
+pullPolicy: IfNotPresent
 
 registry_path_istio:
 sha256_istio:
-pullPolicy: IfNotPresent
-
 replicaCount: 1
 
 serviceAccount:
@@ -23,10 +22,6 @@ config:
 
 # Включить leader election (нужен при replicaCount > 1)
 leaderElect: false
-
-# Установить CRD через чарт (по умолчанию CRD устанавливаются отдельно)
-crds:
-  install: true
 
 # Адреса служебных endpoints (передаются как CLI-аргументы)
 healthProbeAddr: ":8081"
