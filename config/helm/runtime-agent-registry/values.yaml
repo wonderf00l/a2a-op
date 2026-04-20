@@ -17,8 +17,8 @@ serviceAccount:
 
 # Конфигурация оператора
 config:
-  watchNamespaces: [ a2a-crd, a2a-server ] # обязательно — список namespace для watch, минимум 1; задаётся при установке
-  logLevel: "debug" # уровень логирования: trace, debug, info, warn, error
+  watchNamespaces: [] # обязательно — список namespace для watch, минимум 1; задаётся при установке
+  logLevel: "info" # уровень логирования: trace, debug, info, warn, error
 
 # Включить leader election (нужен при replicaCount > 1)
 leaderElect: false
@@ -70,7 +70,7 @@ istio:
   # Если задана — добавляет метку istio.io/rev на под
   revision: "istio-system"
   # Включить sidecar injection — добавляет метку sidecar.istio.io/inject: "true"
-  inject: true
+  inject: false
 
   # Параметры control plane для egress gateway
   jwtPolicy: third-party-jwt
@@ -81,7 +81,7 @@ istio:
   accessPort: 4443
 
   egress:
-    enabled: true
+    enabled: false
     resources: {}
 
   kubeAPI:
