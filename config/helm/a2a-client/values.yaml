@@ -1,6 +1,7 @@
 replicaCount: 1
 
 image:
+  name: portal.works.prod.sbt:8999/sbt_docker/ci90000087_asgtmq/curl:1
   pullPolicy: IfNotPresent
 
 # Виртуальный hostname MCP сервера — должен совпадать с demo-istio-egress.mcpHost

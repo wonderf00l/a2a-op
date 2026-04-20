@@ -1,0 +1,22 @@
+{{- if and .Values.istio.egress .Values.istio.egress.enabled }}
+apiVersion: networking.istio.io/v1alpha3
+kind: ServiceEntry
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" . }}-kubeapi
+  namespace: {{ .Release.Namespace }}
+spec:
+  exportTo:
+    - .
+  hosts:
+    - {{ .Values.istio.kubeAPI.host }}
+  addresses:
+    - {{ .Values.istio.kubeAPI.address }}
+  endpoints:
+    - address: {{ .Values.istio.kubeAPI.address }}
+  location: MESH_INTERNAL
+  ports:
+    - name: {{ .Values.istio.kubeAPI.protocol | lower }}-{{ .Values.istio.kubeAPI.port }}
+      number: {{ .Values.istio.kubeAPI.port | default 443 }}
+      protocol: {{ .Values.istio.kubeAPI.protocol | default "TLS" }}
+  resolution: {{ .Values.istio.kubeAPI.resolution | default "STATIC" }}
+{{- end }}

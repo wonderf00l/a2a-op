@@ -16,11 +16,6 @@ spec:
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-        {{- if .Values.istio.inject }}
-        # Исключаем порт 443 из перехвата sidecar — K8s controller-runtime подключается
-        # к API серверу (10.96.0.1:443); без этого трафик уходит в BlackHoleCluster
-        traffic.sidecar.istio.io/excludeOutboundPorts: "443"
-        {{- end }}
       labels:
         {{- include "runtime-agent-registry.selectorLabels" . | nindent 8 }}
         {{- with .Values.podLabels }}
@@ -49,6 +44,17 @@ spec:
         - --metrics-bind-address={{ .Values.metricsAddr }}
         {{- if .Values.leaderElect }}
         - --leader-elect
+        {{- end }}
+        {{- if and .Values.istio.egress .Values.istio.egress.enabled }}
+        env:
+        {{- if .Values.istio.kubeAPI.host }}
+        - name: KUBERNETES_SERVICE_HOST
+          value: {{ .Values.istio.kubeAPI.host }}
+        {{- end }}
+        {{- if .Values.istio.kubeAPI.port }}
+        - name: KUBERNETES_SERVICE_PORT
+          value: "{{ .Values.istio.kubeAPI.port }}"
+        {{- end }}
         {{- end }}
         ports:
         - name: mcp

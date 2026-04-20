@@ -25,7 +25,7 @@ spec:
       {{- end }}
       containers:
       - name: busybox
-        image: portal.works.prod.sbt:8999/sbt_docker/ci90000087_asgtmq/curl:1
+        image: {{ .Values.image.name }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         # Под остаётся живым — можно exec и вручную делать запросы:
         # curl -s http://{{ .Values.mcpHost }}:{{ .Values.mcpPort }}/

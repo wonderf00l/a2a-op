@@ -1,0 +1,200 @@
+{{- if and .Values.istio.egress .Values.istio.egress.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+    install.operator.istio.io/owning-resource: unknown
+    install.operator.istio.io/owning-resource-namespace: {{ .Release.Namespace }}
+    istio: egressgateway-kubeapi-{{ .Release.Name }}
+    istio.io/rev: default
+    operator.istio.io/component: EgressGateways
+    operator.istio.io/managed: Reconcile
+    release: istio
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 600
+  selector:
+    matchLabels:
+      app: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+      istio: egressgateway-kubeapi-{{ .Release.Name }}
+  template:
+    metadata:
+      annotations:
+        sidecar.istio.io/inject: "false"
+      labels:
+        app: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+        chart: gateways
+        heritage: Tiller
+        install.operator.istio.io/owning-resource: unknown
+        istio: egressgateway-kubeapi-{{ .Release.Name }}
+        istio.io/rev: default
+        operator.istio.io/component: EgressGateways
+        release: istio
+        service.istio.io/canonical-name: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+        service.istio.io/canonical-revision: latest
+        sidecar.istio.io/inject: "false"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1006380000
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: workload-socket
+          emptyDir: {}
+        - name: credential-socket
+          emptyDir: {}
+        - name: workload-certs
+          emptyDir: {}
+        - name: istiod-ca-cert
+          configMap:
+            name: istio-ca-root-cert
+            defaultMode: 256
+        - name: podinfo
+          downwardAPI:
+            items:
+              - path: labels
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.labels
+              - path: annotations
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.annotations
+            defaultMode: 256
+        - name: istio-envoy
+          emptyDir: {}
+        - name: istio-data
+          emptyDir: {}
+        - name: istio-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: istio-ca
+                  expirationSeconds: 3600
+                  path: istio-token
+            defaultMode: 256
+      containers:
+        - name: istio-proxy
+          image: "{{ .Values.registry }}{{ required "registry_path_istio is required" .Values.registry_path_istio }}@{{ required "sha256_istio is required" .Values.sha256_istio }}"
+          imagePullPolicy: Always
+          args:
+            - proxy
+            - router
+            - "--domain"
+            - $(POD_NAMESPACE).svc.cluster.local
+            - "--proxyLogLevel=warning"
+            - "--proxyComponentLogLevel=misc:error"
+            - "--log_output_level=default:info"
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+            - containerPort: 8443
+              protocol: TCP
+            - name: http-envoy-prom
+              containerPort: 15090
+              protocol: TCP
+          env:
+            - name: JWT_POLICY
+              value: {{ .Values.istio.jwtPolicy }}
+            - name: PILOT_CERT_PROVIDER
+              value: istiod
+            - name: CA_ADDR
+              value: {{ .Values.istio.service }}.{{ .Values.istio.controlPlane }}.svc:15012
+            - name: PROXY_CONFIG
+              value: >-
+                {"discoveryAddress":"{{ .Values.istio.service }}.{{ .Values.istio.controlPlane }}.svc:15012","proxyMetadata":{"DNS_AGENT":""}}
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: spec.nodeName
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.namespace
+            - name: INSTANCE_IP
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: status.podIP
+            - name: HOST_IP
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: status.hostIP
+            - name: SERVICE_ACCOUNT
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: spec.serviceAccountName
+            - name: ISTIO_META_WORKLOAD_NAME
+              value: istio-egressgateway
+            - name: ISTIO_META_OWNER
+              value: >-
+                kubernetes://apis/apps/v1/namespaces/{{ .Release.Namespace }}/deployments/{{ include "runtime-agent-registry.fullname" . }}-egressgateway
+            - name: ISTIO_META_MESH_ID
+              value: cluster.local
+            - name: TRUST_DOMAIN
+              value: cluster.local
+            - name: ISTIO_META_UNPRIVILEGED_POD
+              value: "true"
+            - name: ISTIO_META_CLUSTER_ID
+              value: Kubernetes
+            - name: ISTIO_META_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: spec.nodeName
+          resources:
+            {{- toYaml .Values.istio.egress.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 15021
+              scheme: HTTP
+            initialDelaySeconds: 1
+            timeoutSeconds: 1
+            periodSeconds: 2
+            successThreshold: 1
+            failureThreshold: 30
+          securityContext:
+            capabilities:
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            runAsUser: 1006380000
+            runAsGroup: 1006380000
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: workload-socket
+              mountPath: /var/run/secrets/workload-spiffe-uds
+            - name: credential-socket
+              mountPath: /var/run/secrets/credential-uds
+            - name: workload-certs
+              mountPath: /var/run/secrets/workload-spiffe-credentials
+            - name: istio-envoy
+              mountPath: /etc/istio/proxy
+            - name: istiod-ca-cert
+              mountPath: /var/run/secrets/istio
+            - name: istio-token
+              readOnly: true
+              mountPath: /var/run/secrets/tokens
+            - name: istio-data
+              mountPath: /var/lib/istio/data
+            - name: podinfo
+              mountPath: /etc/istio/pod
+{{- end }}

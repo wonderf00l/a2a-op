@@ -1,0 +1,17 @@
+{{- if and .Values.istio.egress .Values.istio.egress.enabled }}
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" . }}-kubeapi-dest
+  namespace: {{ .Release.Namespace }}
+spec:
+  exportTo:
+    - .
+  host: {{ .Values.istio.kubeAPI.host }}
+  trafficPolicy:
+    portLevelSettings:
+      - port:
+          number: {{ .Values.istio.kubeAPI.port }}
+        tls:
+          mode: DISABLE
+{{- end }}
