@@ -1,0 +1,11 @@
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntryAccessRuleSlice
+metadata:
+  name: compound-rules
+  namespace: test
+spec:
+  rules:
+    - agentEntry:
+        agentId: compound-agent
+      accessList:
+        - "CI33333333,CI00000110"

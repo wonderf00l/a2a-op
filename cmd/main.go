@@ -17,9 +17,11 @@ limitations under the License.
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
 	"os"
+	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -31,6 +33,7 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -39,6 +42,7 @@ import (
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/config"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/controller"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/mcp"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	// +kubebuilder:scaffold:imports
@@ -95,6 +99,12 @@ func main() {
 		setupLog.Error(err, "не удалось загрузить конфигурацию", "path", configPath)
 		os.Exit(1)
 	}
+
+	logLevel, err := zerolog.ParseLevel(cfg.LogLevel)
+	if err != nil || cfg.LogLevel == "" {
+		logLevel = zerolog.InfoLevel
+	}
+	zl = zl.Level(logLevel)
 
 	// if the enable-http2 flag is false (the default), http/2 should be disabled
 	// due to its vulnerabilities. More specifically, disabling http/2 will
@@ -163,6 +173,11 @@ func main() {
 		metricsServerOptions.KeyName = metricsCertKey
 	}
 
+	cacheNamespaces := make(map[string]cache.Config, len(cfg.WatchNamespaces))
+	for _, ns := range cfg.WatchNamespaces {
+		cacheNamespaces[ns] = cache.Config{}
+	}
+
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                 scheme,
 		Metrics:                metricsServerOptions,
@@ -170,6 +185,7 @@ func main() {
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
 		LeaderElectionID:       "86b17960.ai.synapse.sber",
+		Cache:                  cache.Options{DefaultNamespaces: cacheNamespaces},
 		// LeaderElectionReleaseOnCancel defines if the leader should step down voluntarily
 		// when the Manager ends. This requires the binary to immediately end when the
 		// Manager is stopped, otherwise, this setting is unsafe. Setting this significantly
@@ -218,9 +234,23 @@ func main() {
 
 	ctx := ctrl.SetupSignalHandler()
 
+	mcpSrv := mcp.NewServer(agentRepo, accessRepo, cfg.MCPAddr, zl)
+	if err := mcpSrv.Start(ctx); err != nil {
+		setupLog.Error(err, "Failed to start MCP server")
+		os.Exit(1)
+	}
+
 	setupLog.Info("Starting manager")
 	if err := mgr.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)
+	}
+
+	// Контекст завершён — останавливаем MCP сервер
+	shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := mcpSrv.Shutdown(shutCtx); err != nil {
+		zl.Error().Err(err).Msg("Failed to shutdown MCP server")
 	}
 }

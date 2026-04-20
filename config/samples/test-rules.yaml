@@ -1,0 +1,20 @@
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntryAccessRuleSlice
+metadata:
+  name: test-rules
+  namespace: test
+spec:
+  rules:
+    - agentEntry:
+        agentId: translator
+        agentVersion: v1
+        protocol: ACP
+      accessList:
+        - CI11111111
+        - "CI33333333,CI00000110"
+    - agentEntry:
+        agentId: nlp-agent
+        agentVersion: v3
+        protocol: LAP
+      accessList:
+        - CI33333333

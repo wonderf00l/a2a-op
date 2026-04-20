@@ -4,3 +4,4 @@ watchNamespaces:
 metricsAddr: "0"
 healthAddr: ":8081"
 mcpAddr: ":8090"
+logLevel: info

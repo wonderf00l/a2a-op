@@ -56,11 +56,14 @@ func (r *AgentEntryAccessRuleSliceReconciler) Reconcile(ctx context.Context, req
 		if apierrors.IsNotFound(err) {
 			key := req.Namespace + "/" + req.Name
 			log.Info().Msg("объект не найден в k8s, удаляем из репозитория")
+
 			if dErr := r.Repo.Delete(ctx, key); dErr != nil {
 				log.Error().Err(dErr).Msg("не удалось удалить из репозитория")
 				return ctrl.Result{}, dErr
 			}
+
 			log.Info().Msg("объект удалён из репозитория")
+
 			return ctrl.Result{}, nil
 		}
 		return ctrl.Result{}, err
@@ -71,17 +74,21 @@ func (r *AgentEntryAccessRuleSliceReconciler) Reconcile(ctx context.Context, req
 	// Объект помечен на удаление — удаляем из репозитория.
 	if obj.DeletionTimestamp != nil {
 		log.Info().Msg("объект помечен на удаление, удаляем из репозитория")
+
 		if err := r.Repo.Delete(ctx, key); err != nil {
 			log.Error().Err(err).Msg("не удалось удалить из репозитория")
+
 			return ctrl.Result{}, err
 		}
 		log.Info().Msg("объект удалён из репозитория")
+
 		return ctrl.Result{}, nil
 	}
 
 	// Создание / обновление.
 	log.Info().Msg("сохраняем объект в репозиторий")
 	log.Trace().Interface("object", obj).Msg("содержимое объекта")
+
 	if err := r.Repo.Upsert(ctx, key, obj); err != nil {
 		log.Error().Err(err).Msg("не удалось сохранить объект в репозиторий")
 		obj.Status = v1alpha2.AgentEntryAccessRuleSliceStatus{
@@ -89,9 +96,11 @@ func (r *AgentEntryAccessRuleSliceReconciler) Reconcile(ctx context.Context, req
 			Message:            err.Error(),
 			ObservedGeneration: obj.Generation,
 		}
+
 		if sErr := r.Status().Update(ctx, &obj); sErr != nil {
 			log.Error().Err(sErr).Msg("не удалось обновить статус")
 		}
+
 		return ctrl.Result{}, err
 	}
 
@@ -101,10 +110,12 @@ func (r *AgentEntryAccessRuleSliceReconciler) Reconcile(ctx context.Context, req
 	}
 	if sErr := r.Status().Update(ctx, &obj); sErr != nil {
 		log.Error().Err(sErr).Msg("не удалось обновить статус")
+
 		return ctrl.Result{}, sErr
 	}
 
 	log.Info().Str("phase", string(obj.Status.Phase)).Msg("реконсиляция завершена")
+
 	return ctrl.Result{}, nil
 }
 
@@ -112,9 +123,12 @@ func (r *AgentEntryAccessRuleSliceReconciler) Reconcile(ctx context.Context, req
 func (r *AgentEntryAccessRuleSliceReconciler) SetupWithManager(mgr ctrl.Manager, namespaces []string) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1alpha2.AgentEntryAccessRuleSlice{}).
-		WithEventFilter(predicate.NewPredicateFuncs(func(obj client.Object) bool {
-			return slices.Contains(namespaces, obj.GetNamespace())
-		})).
+		WithEventFilter(predicate.And(
+			predicate.GenerationChangedPredicate{},
+			predicate.NewPredicateFuncs(func(obj client.Object) bool {
+				return slices.Contains(namespaces, obj.GetNamespace())
+			}),
+		)).
 		Named("agententryaccessruleslice").
 		Complete(r)
 }
