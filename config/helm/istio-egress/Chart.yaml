@@ -1,0 +1,9 @@
+apiVersion: v2
+name: istio-egress
+description: Istio egress ресурсы для client namespace (ServiceEntry, Gateway, DestinationRule, VirtualService)
+type: application
+version: 0.1.0
+keywords:
+  - istio
+  - egress
+  - a2a

@@ -1,0 +1,26 @@
+{{- range .Values.agentEntries }}
+apiVersion: ai.synapse.sber/v1alpha2
+kind: AgentEntry
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  name: {{ .spec.name }}
+  description: {{ .spec.description }}
+  agentId: {{ .spec.agentId }}
+  agentVersion: {{ .spec.agentVersion | quote }}
+  protocol: {{ .spec.protocol }}
+  transport:
+    type: {{ .spec.transport.type }}
+    host: {{ .spec.transport.host }}
+    port: {{ .spec.transport.port }}
+    {{- if .spec.transport.basePath }}
+    basePath: {{ .spec.transport.basePath }}
+    {{- end }}
+  {{- if .spec.exportTo }}
+  exportTo:
+    {{- toYaml .spec.exportTo | nindent 4 }}
+  {{- end }}
+  agentCard: {{ .spec.agentCard | quote }}
+---
+{{- end }}

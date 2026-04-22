@@ -1,0 +1,9 @@
+apiVersion: v2
+name: istio-ingress
+description: Istio ingress ресурсы для server namespace (Gateway, VirtualService → MCP сервис)
+type: application
+version: 0.1.0
+keywords:
+  - istio
+  - ingress
+  - a2a

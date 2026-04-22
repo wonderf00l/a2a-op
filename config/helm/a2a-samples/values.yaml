@@ -1,0 +1,44 @@
+# Тестовые AgentEntry объекты.
+# Деплоятся в namespace релиза — он должен быть в watchNamespaces контроллера.
+agentEntries:
+  - name: weather-agent
+    spec:
+      name: Weather Agent
+      description: Агент для получения данных о погоде
+      agentId: weather-agent-v1
+      agentVersion: "1.0.0"
+      protocol: A2A
+      transport:
+        type: REST
+        host: weather-agent.a2a-server.svc.cluster.local
+        port: 8080
+        basePath: /api/v1
+      agentCard: '{"skills":["get_weather","get_forecast"],"inputModes":["text"],"outputModes":["text"]}'
+
+  - name: calculator-agent
+    spec:
+      name: Calculator Agent
+      description: Агент для математических вычислений
+      agentId: calculator-agent-v1
+      agentVersion: "1.0.0"
+      protocol: A2A
+      transport:
+        type: JSONRPC
+        host: calculator-agent.a2a-server.svc.cluster.local
+        port: 9090
+      agentCard: '{"skills":["add","subtract","multiply","divide"],"inputModes":["text"],"outputModes":["text"]}'
+
+# Тестовые AgentEntryAccessRuleSlice объекты.
+# accessList — список CN клиентов из заголовка x-agent-CN, которым разрешён доступ.
+accessRuleSlices:
+  - name: busybox-access
+    spec:
+      rules:
+        - agentEntry:
+            agentId: weather-agent-v1
+          accessList:
+            - busybox-client
+        - agentEntry:
+            agentId: calculator-agent-v1
+          accessList:
+            - busybox-client

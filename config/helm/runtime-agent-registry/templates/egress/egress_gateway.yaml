@@ -1,0 +1,25 @@
+{{- if and .Values.istio.egress .Values.istio.egress.enabled }}
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" . }}-kubeapi
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+  servers:
+    - hosts:
+        - {{ .Values.istio.kubeAPI.host }}
+      port:
+        name: {{ .Values.istio.kubeAPI.protocol | lower }}-{{ .Values.istio.accessPort }}
+        number: {{ .Values.istio.accessPort }}
+        protocol: {{ .Values.istio.kubeAPI.protocol }}
+      {{- if eq .Values.istio.kubeAPI.protocol "TLS" }}
+      tls:
+        mode: PASSTHROUGH
+        cipherSuites:
+          - ECDHE-RSA-AES256-GCM-SHA384
+          - ECDHE-ECDSA-AES256-GCM-SHA384
+        minProtocolVersion: TLSV1_2
+      {{- end }}
+{{- end }}

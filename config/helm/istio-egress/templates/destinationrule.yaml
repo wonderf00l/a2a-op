@@ -1,0 +1,12 @@
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: {{ include "istio-egress.fullname" . }}-egressgateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  # DestinationRule для сервиса egress gateway — нужен для маршрутизации через subset
+  host: {{ include "istio-egress.egressGatewayHost" . }}
+  subsets:
+  - name: mcp
+    labels:
+      istio: {{ .Values.gateway.label }}

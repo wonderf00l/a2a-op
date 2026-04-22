@@ -3,6 +3,39 @@
   "type": "object",
   "required": ["registry", "registry_path", "sha256", "config"],
   "additionalProperties": true,
+  "if": {
+    "required": ["istio"],
+    "properties": {
+      "istio": {
+        "type": "object",
+        "required": ["egress"],
+        "properties": {
+          "egress": {
+            "type": "object",
+            "required": ["enabled"],
+            "properties": {
+              "enabled": { "const": true }
+            }
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "required": ["registry_path_istio", "sha256_istio"],
+    "properties": {
+      "registry_path_istio": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Путь к образу istio-proxy в реестре"
+      },
+      "sha256_istio": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Digest образа istio-proxy"
+      }
+    }
+  },
   "properties": {
     "nameOverride": {
       "type": "string"
@@ -24,6 +57,14 @@
       "type": "string",
       "minLength": 1,
       "description": "Digest образа без префикса sha256:"
+    },
+    "registry_path_istio": {
+      "type": ["string", "null"],
+      "description": "Путь к образу istio-proxy в реестре"
+    },
+    "sha256_istio": {
+      "type": ["string", "null"],
+      "description": "Digest образа istio-proxy"
     },
     "pullPolicy": {
       "type": "string",
@@ -147,6 +188,79 @@
     },
     "podLabels": {
       "type": "object"
+    },
+    "istio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "type": "string",
+          "description": "Ревизия istiod; если задана — добавляет метку istio.io/rev на под"
+        },
+        "inject": {
+          "type": "boolean",
+          "description": "Включить sidecar injection (sidecar.istio.io/inject: \"true\")"
+        },
+        "jwtPolicy": {
+          "type": "string",
+          "description": "JWT policy для egress gateway, например third-party-jwt"
+        },
+        "controlPlane": {
+          "type": "string",
+          "description": "Namespace Istio control plane"
+        },
+        "service": {
+          "type": "string",
+          "description": "Имя istiod сервиса"
+        },
+        "accessPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "Порт внутренней маршрутизации egress gateway"
+        },
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Включить egress gateway для K8s API"
+            },
+            "resources": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "kubeAPI": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "type": "string",
+              "description": "ClusterIP K8s API сервера"
+            },
+            "host": {
+              "type": "string",
+              "description": "Hostname K8s API сервера"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "resolution": {
+              "type": "string",
+              "enum": ["STATIC", "DNS", "NONE"]
+            },
+            "protocol": {
+              "type": "string",
+              "enum": ["TLS", "TCP", "HTTPS"]
+            }
+          }
+        }
+      }
     }
   }
 }

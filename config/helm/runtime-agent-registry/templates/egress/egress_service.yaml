@@ -1,0 +1,19 @@
+{{- if and .Values.istio.egress .Values.istio.egress.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+    istio: egressgateway-kubeapi-{{ .Release.Name }}
+spec:
+  ports:
+    - name: {{ .Values.istio.kubeAPI.protocol | lower }}-{{ .Values.istio.accessPort }}
+      port: {{ .Values.istio.accessPort }}
+      targetPort: {{ .Values.istio.accessPort }}
+      protocol: TCP
+  selector:
+    app: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+    istio: egressgateway-kubeapi-{{ .Release.Name }}
+{{- end }}
