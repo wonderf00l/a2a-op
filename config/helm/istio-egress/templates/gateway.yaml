@@ -1,0 +1,16 @@
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: {{ include "istio-egress.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Выбирает Deployment egress gateway в этом же namespace по метке gateway.label
+  selector:
+    istio: {{ .Values.gateway.label }}
+  servers:
+  - port:
+      number: {{ .Values.mcpPort }}
+      name: http
+      protocol: HTTP
+    hosts:
+    - {{ .Values.mcpHost }}

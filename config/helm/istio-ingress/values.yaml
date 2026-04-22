@@ -1,0 +1,30 @@
+# Виртуальный hostname MCP сервера — должен совпадать с istio-egress.mcpHost
+mcpHost: mcp.demo.local
+mcpPort: 8090
+
+serviceAccount:
+  create: true
+  name: ""
+
+# Конфигурация Deployment ingress gateway.
+# Istio injection: pod получает аннотацию inject.istio.io/templates=gateway,
+# Istio автоматически подставляет образ и конфигурирует envoy как ingress gateway.
+gateway:
+  replicaCount: 1
+  # Метка, по которой Gateway CR выбирает этот под (spec.selector в gateway.yaml)
+  label: ingressgateway
+  # Ревизия istiod: kubectl get pod -n istio-system -l app=istiod --show-labels
+  revision: "istio-system"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+# MCP сервис из чарта runtime-agent-registry.
+# Имя = {release-name}-mcp-service, например: runtime-agent-registry-mcp-service
+mcpService:
+  name: runtime-agent-registry-mcp-service
+  port: 8090

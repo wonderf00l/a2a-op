@@ -1,11 +1,13 @@
 nameOverride: ""
 fullnameOverride: ""
 
-registry: ""
-registry_path: ""
-sha256: ""
-pullPolicy: Always
+registry:
+registry_path:
+sha256:
+pullPolicy: IfNotPresent
 
+registry_path_istio:
+sha256_istio:
 replicaCount: 1
 
 serviceAccount:
@@ -20,10 +22,6 @@ config:
 
 # Включить leader election (нужен при replicaCount > 1)
 leaderElect: false
-
-# Установить CRD через чарт (по умолчанию CRD устанавливаются отдельно)
-crds:
-  install: false
 
 # Адреса служебных endpoints (передаются как CLI-аргументы)
 healthProbeAddr: ":8081"
@@ -48,7 +46,7 @@ resources:
 
 securityContext:
   capabilities:
-    drop: [ALL]
+    drop: [ ALL ]
   privileged: false
   runAsUser: 13337
   runAsGroup: 13337
@@ -66,3 +64,29 @@ podSecurityContext:
 
 podAnnotations: {}
 podLabels: {}
+
+# Конфигурация Istio
+istio:
+  # Если задана — добавляет метку istio.io/rev на под
+  revision: "istio-system"
+  # Включить sidecar injection — добавляет метку sidecar.istio.io/inject: "true"
+  inject: false
+
+  # Параметры control plane для egress gateway
+  jwtPolicy: third-party-jwt
+  controlPlane: istio-system
+  service: istiod-istio-system
+
+  # Порт внутренней маршрутизации egress gateway
+  accessPort: 4443
+
+  egress:
+    enabled: false
+    resources: {}
+
+  kubeAPI:
+    address: 10.96.0.1
+    host: kubernetes.default.svc.cluster.local
+    port: 443
+    resolution: STATIC
+    protocol: TLS

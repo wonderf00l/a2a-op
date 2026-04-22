@@ -12,14 +12,20 @@ spec:
       {{- include "runtime-agent-registry.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
       annotations:
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
       labels:
         {{- include "runtime-agent-registry.selectorLabels" . | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.istio.revision }}
+        istio.io/rev: {{ .Values.istio.revision | quote }}
+        {{- end }}
+        {{- if .Values.istio.inject }}
+        sidecar.istio.io/inject: "true"
         {{- end }}
     spec:
       serviceAccountName: {{ include "runtime-agent-registry.serviceAccountName" . }}
@@ -38,6 +44,17 @@ spec:
         - --metrics-bind-address={{ .Values.metricsAddr }}
         {{- if .Values.leaderElect }}
         - --leader-elect
+        {{- end }}
+        {{- if and .Values.istio.egress .Values.istio.egress.enabled }}
+        env:
+        {{- if .Values.istio.kubeAPI.host }}
+        - name: KUBERNETES_SERVICE_HOST
+          value: {{ .Values.istio.kubeAPI.host }}
+        {{- end }}
+        {{- if .Values.istio.kubeAPI.port }}
+        - name: KUBERNETES_SERVICE_PORT
+          value: "{{ .Values.istio.kubeAPI.port }}"
+        {{- end }}
         {{- end }}
         ports:
         - name: mcp

@@ -1,0 +1,38 @@
+{{- if and .Values.istio.egress .Values.istio.egress.enabled }}
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" . }}-kubeapi
+  namespace: {{ .Release.Namespace }}
+spec:
+  exportTo:
+    - .
+  gateways:
+    - mesh
+    - {{ include "runtime-agent-registry.fullname" . }}-kubeapi
+  hosts:
+    - {{ .Values.istio.kubeAPI.host }}
+  tls:
+    - match:
+        - gateways:
+            - mesh
+          port: {{ .Values.istio.kubeAPI.port }}
+          sniHosts:
+            - {{ .Values.istio.kubeAPI.host }}
+      route:
+        - destination:
+            host: {{ include "runtime-agent-registry.fullname" . }}-egressgateway
+            port:
+              number: {{ .Values.istio.accessPort }}
+    - match:
+        - gateways:
+            - {{ include "runtime-agent-registry.fullname" . }}-kubeapi
+          port: {{ .Values.istio.accessPort }}
+          sniHosts:
+            - {{ .Values.istio.kubeAPI.host }}
+      route:
+        - destination:
+            host: {{ .Values.istio.kubeAPI.host }}
+            port:
+              number: {{ .Values.istio.kubeAPI.port }}
+{{- end }}
