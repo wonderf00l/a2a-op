@@ -1,0 +1,43 @@
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: {{ include "runtime-agent-registry.fullname" $ }}-extract-client-cn
+spec:
+  configPatches:
+    - applyTo: HTTP_FILTER
+      match:
+        context: GATEWAY
+        listener:
+          portNumber: {{ .Values.istio.ingress.port | default 8080}}
+          filterChain:
+            filter:
+              name: envoy.filters.network.http_connection_manager
+              subFilter:
+                name: envoy.filters.http.router
+      patch:
+        operation: INSERT_BEFORE
+        value:
+          name: envoy.filters.http.lua
+          typed_config:
+            '@type': type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
+            inline_code: |
+              function envoy_on_request(request_handle)
+                local ssl = request_handle:stream_info():downstreamSslConnection()
+                if ssl ~= nil then
+                  local subject = ssl:subjectLocalCertificate()
+                  if subject ~= nil then
+                    -- Используем регулярное выражение для поиска CN=...
+                    local cn = string.match(subject, "CN=([^,]+)")
+                    if cn then
+                      request_handle:headers():add("x-agent-CN", cn)
+                    end
+                  end
+                end
+              end
+  workloadSelector:
+    labels:
+      {{- if .Values.istio.ingress.selector }}
+      {{- toYaml .Values.istio.ingress.selector | nindent 6 }}
+      {{- else }}
+      app: istio-ingressgateway
+      {{- end }}

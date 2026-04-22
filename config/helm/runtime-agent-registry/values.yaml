@@ -62,16 +62,16 @@ podSecurityContext:
     type: RuntimeDefault
   fsGroup: 13337
 
-podAnnotations: {}
-podLabels: {}
+podAnnotations:
+  sidecar.istio.io/inject: "false"
+
+podLabels:
+  sidecar.istio.io/inject: "false"
 
 # Конфигурация Istio
 istio:
   # Если задана — добавляет метку istio.io/rev на под
   revision: "istio-system"
-  # Включить sidecar injection — добавляет метку sidecar.istio.io/inject: "true"
-  inject: false
-
   # Параметры control plane для egress gateway
   jwtPolicy: third-party-jwt
   controlPlane: istio-system
@@ -79,6 +79,11 @@ istio:
 
   # Порт внутренней маршрутизации egress gateway
   accessPort: 4443
+
+  ingress:
+    port: 8080
+    selector:
+      app: istio-ingressgateway
 
   egress:
     enabled: false

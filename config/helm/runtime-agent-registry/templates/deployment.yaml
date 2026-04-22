@@ -24,9 +24,6 @@ spec:
         {{- if .Values.istio.revision }}
         istio.io/rev: {{ .Values.istio.revision | quote }}
         {{- end }}
-        {{- if .Values.istio.inject }}
-        sidecar.istio.io/inject: "true"
-        {{- end }}
     spec:
       serviceAccountName: {{ include "runtime-agent-registry.serviceAccountName" . }}
       terminationGracePeriodSeconds: 10
