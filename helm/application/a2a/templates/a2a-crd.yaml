@@ -1,3 +1,0 @@
-{{- if and .Values.installA2ACrds}}
-{{ .Files.Get "crds/crd.yaml" }}
-{{- end }}

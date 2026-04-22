@@ -1,14 +1,14 @@
 apiVersion: networking.istio.io/v1alpha3
 kind: EnvoyFilter
 metadata:
-  name: {{ include "a2a.fullname" $ }}-extract-client-cn
+  name: {{ include "runtime-agent-registry.fullname" $ }}-extract-client-cn
 spec:
   configPatches:
     - applyTo: HTTP_FILTER
       match:
         context: GATEWAY
         listener:
-          portNumber: {{ .Values.ingress.port | default 8080}}
+          portNumber: {{ .Values.istio.ingress.port | default 8080}}
           filterChain:
             filter:
               name: envoy.filters.network.http_connection_manager
@@ -36,8 +36,8 @@ spec:
               end
   workloadSelector:
     labels:
-      {{- if .Values.ingress.selector }}
-      {{ .Values.ingress.selector | toYaml }}
-      {{ else }}
+      {{- if .Values.istio.ingress.selector }}
+      {{- toYaml .Values.istio.ingress.selector | nindent 6 }}
+      {{- else }}
       app: istio-ingressgateway
-      {{ end }} 
+      {{- end }}
