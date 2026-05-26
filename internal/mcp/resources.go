@@ -121,6 +121,59 @@ func (s *Server) handleListResources(
 	result.Resources = resources
 }
 
+// parseSkillURI извлекает skill из URI вида "agent-by-skill://{skill}".
+func parseSkillURI(uri string) (string, error) {
+	const scheme = "agent-by-skill://"
+	skill, ok := strings.CutPrefix(uri, scheme)
+	if !ok || skill == "" {
+		return "", fmt.Errorf("invalid URI %q: expected agent-by-skill://<skill>", uri)
+	}
+	return skill, nil
+}
+
+// handleReadAgentBySkill resolves the URI to a skill, finds the first allowed
+// AgentEntry exposing it, and returns its AgentCard JSON.
+func (s *Server) handleReadAgentBySkill(ctx context.Context, req mcp.ReadResourceRequest) ([]mcp.ResourceContents, error) {
+	rawCN := req.Header.Get("x-agent-CN")
+	cn, err := extractClientCN(rawCN)
+	if err != nil {
+		return nil, fmt.Errorf("extract CN: %w", err)
+	}
+
+	skill, err := parseSkillURI(req.Params.URI)
+	if err != nil {
+		return nil, err
+	}
+
+	s.logger.Debug().Str("handler", "resources/read-by-skill").Str("cn", cn).Str("skill", skill).Msg("поиск агента по навыку")
+
+	entries, err := s.agentsReader.GetBySkill(ctx, skill)
+	if err != nil {
+		return nil, fmt.Errorf("get by skill: %w", err)
+	}
+
+	// Выбираем первый доступный entry.
+	for _, entry := range entries {
+		allowed, aErr := s.accessChecker.CheckAccess(ctx, entry.Spec.AgentId, cn)
+		if aErr != nil {
+			s.logger.Warn().Err(aErr).Str("agentId", entry.Spec.AgentId).Msg("ошибка проверки доступа, пропускаем")
+			continue
+		}
+		if !allowed {
+			continue
+		}
+		return []mcp.ResourceContents{
+			mcp.TextResourceContents{
+				URI:      req.Params.URI,
+				MIMEType: "application/json",
+				Text:     entry.Spec.AgentCard,
+			},
+		}, nil
+	}
+
+	return nil, fmt.Errorf("no accessible agent with skill %q", skill)
+}
+
 // registerResources регистрирует MCP resources на сервере.
 // Подключает read handler через шаблон и list hook для динамической фильтрации по доступу.
 func registerResources(srv *Server, mcpServer *mcpserver.MCPServer) {
@@ -131,6 +184,14 @@ func registerResources(srv *Server, mcpServer *mcpserver.MCPServer) {
 		mcp.WithTemplateMIMEType("application/json"),
 	)
 
+	skillTemplate := mcp.NewResourceTemplate(
+		"agent-by-skill://{skill}",
+		"AgentEntryBySkill",
+		mcp.WithTemplateDescription("Find an A2A agent card by skill ID"),
+		mcp.WithTemplateMIMEType("application/json"),
+	)
+
 	mcpServer.AddResourceTemplate(template, srv.handleReadResource)
+	mcpServer.AddResourceTemplate(skillTemplate, srv.handleReadAgentBySkill)
 	mcpServer.GetHooks().AddAfterListResources(srv.handleListResources)
 }

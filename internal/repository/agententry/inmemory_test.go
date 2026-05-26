@@ -2,6 +2,7 @@ package agententry
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -255,6 +256,126 @@ func TestMemoryCacheUpsertKeyChangeWithCollision(t *testing.T) {
 	result, err := c.List(ctx)
 	require.NoError(t, err)
 	require.Len(t, result, 2)
+}
+
+// makeEntryWithSkills создаёт AgentEntry с заданными skills, закодированными в AgentCard JSON.
+func makeEntryWithSkills(k8sName, agentID, protocol, version string, skills ...string) v1alpha2.AgentEntry {
+	e := makeEntry(k8sName, agentID, protocol, version)
+	type skillItem struct {
+		ID string `json:"id"`
+	}
+	type card struct {
+		Skills []skillItem `json:"skills"`
+	}
+	items := make([]skillItem, 0, len(skills))
+	for _, s := range skills {
+		items = append(items, skillItem{ID: s})
+	}
+	b, _ := json.Marshal(card{Skills: items})
+	e.Spec.AgentCard = string(b)
+	return e
+}
+
+func TestMemoryCacheGetBySkill(t *testing.T) {
+	ctx := context.Background()
+
+	tests := []struct {
+		name      string
+		setup     func(c *MemoryCache)
+		skill     string
+		wantNames []string // ObjectMeta.Name множество (порядок не важен)
+		wantEmpty bool
+	}{
+		{
+			name: "единственное совпадение",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntryWithSkills("foo", "agent-1", "A2A", "1.0", "skill-a"))
+			},
+			skill:     "skill-a",
+			wantNames: []string{"foo"},
+		},
+		{
+			name: "несколько агентов с одним skill",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntryWithSkills("foo", "agent-1", "A2A", "1.0", "skill-a"))
+				_ = c.Upsert(ctx, "default/bar", makeEntryWithSkills("bar", "agent-2", "A2A", "1.0", "skill-a"))
+			},
+			skill:     "skill-a",
+			wantNames: []string{"foo", "bar"},
+		},
+		{
+			name: "skill не найден — пустой кеш",
+			setup: func(c *MemoryCache) {},
+			skill:     "skill-z",
+			wantEmpty: true,
+		},
+		{
+			name: "skill не найден — агенты без этого skill",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntryWithSkills("foo", "agent-1", "A2A", "1.0", "skill-b"))
+			},
+			skill:     "skill-a",
+			wantEmpty: true,
+		},
+		{
+			name: "после удаления агента skill недоступен",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntryWithSkills("foo", "agent-1", "A2A", "1.0", "skill-a"))
+				_ = c.Delete(ctx, "default/foo")
+			},
+			skill:     "skill-a",
+			wantEmpty: true,
+		},
+		{
+			name: "после повторной регистрации с другими skills — старый skill недоступен, новый доступен",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntryWithSkills("foo", "agent-1", "A2A", "1.0", "skill-old"))
+				_ = c.Upsert(ctx, "default/foo", makeEntryWithSkills("foo", "agent-1", "A2A", "1.0", "skill-new"))
+			},
+			skill:     "skill-old",
+			wantEmpty: true,
+		},
+		{
+			name: "после повторной регистрации новый skill найден",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntryWithSkills("foo", "agent-1", "A2A", "1.0", "skill-old"))
+				_ = c.Upsert(ctx, "default/foo", makeEntryWithSkills("foo", "agent-1", "A2A", "1.0", "skill-new"))
+			},
+			skill:     "skill-new",
+			wantNames: []string{"foo"},
+		},
+		{
+			name: "агент без skills — GetBySkill не возвращает его",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0"))
+			},
+			skill:     "skill-a",
+			wantEmpty: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := NewMemoryCache()
+			tt.setup(c)
+
+			result, err := c.GetBySkill(ctx, tt.skill)
+			require.NoError(t, err)
+			require.NotNil(t, result)
+
+			if tt.wantEmpty {
+				require.Empty(t, result)
+				return
+			}
+
+			names := make([]string, 0, len(result))
+			for _, e := range result {
+				names = append(names, e.Name)
+			}
+
+			require.ElementsMatch(t, tt.wantNames, names)
+		})
+	}
 }
 
 // TestMemoryCacheUpsertKeyChange проверяет что при изменении EntryKey объекта
