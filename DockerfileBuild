@@ -1,0 +1,25 @@
+# Build the manager binary
+ARG BASE_IMAGE=portal.works.prod.sbt:8999/sbt_docker/ci90000087_asgtmq/golang-builder:1.26.2-ubi9
+FROM ${BASE_IMAGE}
+ARG TARGETOS
+ARG TARGETARCH
+
+RUN mkdir -p /go/src/app/bin
+
+WORKDIR /go/src/app
+
+COPY . .
+
+ADD controller-build-tools.tar.gz controller
+ADD controller-build-tools.tar.gz .
+
+
+ARG VERSION=""
+ARG COMMIT=""
+ARG BRANCH=""
+ARG BUILD_CMD=build
+ARG CONTROLLER_TOOLS_VERSION=v0.20.5
+
+# Build
+RUN CGO_ENABLED=0 make ${BUILD_CMD} CONTROLLER_TOOLS_VERSION=${CONTROLLER_TOOLS_VERSION} \
+    VERSION=${VERSION} COMMIT=${COMMIT} BRANCH=${BRANCH}

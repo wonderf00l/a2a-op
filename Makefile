@@ -59,7 +59,8 @@ vet: ## Run go vet against code.
 
 .PHONY: test
 test: manifests generate fmt vet setup-envtest ## Run tests.
-	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
+	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" && \
+	go test $$(go list ./... | grep -v /e2e) -mod=$(BUILD_MODE) -coverprofile ./bin/cover.out
 
 # TODO(user): To use a different vendor for e2e tests, modify the setup under 'tests/e2e'.
 # The default setup assumes Kind is pre-installed and builds/loads the Manager Docker image locally.
@@ -103,10 +104,26 @@ lint-config: golangci-lint ## Verify golangci-lint linter configuration
 	"$(GOLANGCI_LINT)" config verify
 
 ##@ Build
+compileOpts := CGO_ENABLED=0 \
+			GOOS=linux \
+			GOARCH=amd64
+
+infoPackagePrefix := portal.works.prod.sbt/ssd/tools/sc/syndevt/runtime-agent-registry/internal/info
+revisionLinkerFlags := -ldflags="-X '$(infoPackagePrefix).Version=$(VERSION)' \
+				-X '$(infoPackagePrefix).CommitID=$(COMMIT)' \
+				-X '$(infoPackagePrefix).Branch=$(BRANCH)' \
+				-s -w"
 
 .PHONY: build
 build: manifests generate fmt vet ## Build manager binary.
-	go build -o bin/manager cmd/main.go
+    $(compileOpts) \
+	go build \
+	-mod vendor \
+	$(revisionLinkerFlags) \
+	-a \
+	-o bin/manager \
+	cmd/main.go
+
 
 .PHONY: run
 run: manifests generate fmt vet ## Run a controller from your host.

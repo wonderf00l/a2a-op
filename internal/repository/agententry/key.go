@@ -11,4 +11,3 @@ type EntryKey struct {
 func (k EntryKey) String() string {
 	return k.AgentId + "/" + k.Protocol + "/" + k.Version
 }
-
