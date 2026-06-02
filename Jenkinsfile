@@ -151,7 +151,7 @@ def runTests(prInfo, buildEnvs, argBuildImage) {
     }
 
     stage('Проверка Sonar') {
-            withCredentials([string(credentialsId: 'tuz_sbt_ci_sybuild_sonarqube', variable: 'SONAR_TOKEN')]) {
+            withCredentials([string(credentialsId: 'sa_syndevt_sonarqube', variable: 'SONAR_TOKEN')]) {
             println 'Запускаем Sonar'
             sonarTool = tool name: 'sonar-scanner', type: 'hudson.plugins.sonar.SonarRunnerInstallation'
 
