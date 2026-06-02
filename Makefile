@@ -108,8 +108,7 @@ revisionLinkerFlags := -ldflags="-X '$(infoPackagePrefix).Version=$(VERSION)' \
 
 .PHONY: build
 build: manifests generate fmt vet ## Build manager binary.
-    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-	go build \
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
 	-mod vendor \
 	$(revisionLinkerFlags) \
 	-a \
