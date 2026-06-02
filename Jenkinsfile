@@ -72,7 +72,7 @@ def onDistrib(app, distr) {
     skipTests = buildEnvs['SKIP_TESTS'] == 'true'
 
     if (skipTests) {
-        buildArgs += ' --build-arg BUILD_CMD=build-controller-no-vet'
+        buildArgs += ' --build-arg BUILD_CMD=build-no-vet'
     } else {
         runTests(prInfo, buildEnvs, argBuildImage)
     }
@@ -81,9 +81,7 @@ def onDistrib(app, distr) {
 
     sh "docker build ${buildArgs} --network host --progress=plain -f DockerfileBuild ./  -t $dockerImageName"
     id = sh(script: "docker create $dockerImageName sh", returnStdout: true)
-//    def helmCrdPath = './config/helm/application/ahac-base/templates/apps.synapse.sber_applications.yaml'
     sh "docker cp ${id.trim()}:/go/src/app/bin/manager ./manager"
-//   sh "docker cp ${id.trim()}:/go/src/app/config/crd/bases/apps.synapse.sber_applications.yaml ${helmCrdPath}"
     sh "docker rm -v ${id.trim()}"
 
     def crdYaml = readYaml file: helmCrdPath

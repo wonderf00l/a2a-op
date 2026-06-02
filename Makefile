@@ -113,8 +113,8 @@ build: manifests generate fmt vet ## Build manager binary.
 	-mod vendor \
 	$(revisionLinkerFlags) \
 	-a \
-	-o bin/manager \
-	cmd/main.go
+	-o ./bin/manager \
+	./cmd/main.go
 
 
 .PHONY: run

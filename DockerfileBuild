@@ -10,9 +10,7 @@ WORKDIR /go/src/app
 
 COPY . .
 
-ADD controller-build-tools.tar.gz controller
 ADD controller-build-tools.tar.gz .
-
 
 ARG VERSION=""
 ARG COMMIT=""
