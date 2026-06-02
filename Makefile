@@ -104,9 +104,8 @@ lint-config: golangci-lint ## Verify golangci-lint linter configuration
 	"$(GOLANGCI_LINT)" config verify
 
 ##@ Build
-compileOpts := CGO_ENABLED=0 \
-			GOOS=linux \
-			GOARCH=amd64
+compileOpts := CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+
 
 infoPackagePrefix := portal.works.prod.sbt/ssd/tools/sc/syndevt/runtime-agent-registry/internal/info
 revisionLinkerFlags := -ldflags="-X '$(infoPackagePrefix).Version=$(VERSION)' \
@@ -116,7 +115,7 @@ revisionLinkerFlags := -ldflags="-X '$(infoPackagePrefix).Version=$(VERSION)' \
 
 .PHONY: build
 build: manifests generate fmt vet ## Build manager binary.
-    $(compileOpts) \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
 	go build \
 	-mod vendor \
 	$(revisionLinkerFlags) \
