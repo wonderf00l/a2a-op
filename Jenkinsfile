@@ -1,7 +1,7 @@
 /* groovylint-disable LineLength */
 def withBuildCred(closure) {
     withCredentials([usernamePassword(
-            credentialsId: 'tuz_sbt_ci_sybuild',
+            credentialsId: 'sa-syndevt',
             passwordVariable: 'PASSWORD',
             usernameVariable: 'USER')]) {
                 closure()
