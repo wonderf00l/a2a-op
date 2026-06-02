@@ -84,15 +84,15 @@ def onDistrib(app, distr) {
     sh "docker cp ${id.trim()}:/go/src/app/bin/manager ./manager"
     sh "docker rm -v ${id.trim()}"
 
-    def crdYaml = readYaml file: helmCrdPath
-    crdYaml['metadata']['annotations']['helm.sh/hook'] = 'pre-install'
-    crdYaml['metadata']['annotations']['helm.sh/resource-policy'] = 'keep'
-    sh "rm -f ${helmCrdPath}"
-    writeYaml file: helmCrdPath, data: crdYaml
-
-    def crdTxt = readFile(file: helmCrdPath)
-    crdTxt = '{{- if .Values.crd.install -}} \n' + crdTxt + '{{- end}}'
-    writeFile(file: helmCrdPath, text: crdTxt)
+//     def crdYaml = readYaml file: helmCrdPath
+//     crdYaml['metadata']['annotations']['helm.sh/hook'] = 'pre-install'
+//     crdYaml['metadata']['annotations']['helm.sh/resource-policy'] = 'keep'
+//     sh "rm -f ${helmCrdPath}"
+//     writeYaml file: helmCrdPath, data: crdYaml
+//
+//     def crdTxt = readFile(file: helmCrdPath)
+//     crdTxt = '{{- if .Values.crd.install -}} \n' + crdTxt + '{{- end}}'
+//     writeFile(file: helmCrdPath, text: crdTxt)
     deploymentUnit = 'rtar'
     if (distArtifactId == 'rtar-bin') {
         distr.addDockerItems("$deploymentUnit", 'Dockerfile')
