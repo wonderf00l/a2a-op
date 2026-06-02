@@ -57,10 +57,15 @@ fmt: ## Run go fmt against code.
 vet: ## Run go vet against code.
 	go vet ./...
 
+.PHONY: lint
+lint:
+	golangci-lint run --output.checkstyle.path ./bin/report.xml --timeout 5m --issues-exit-code 0 ./...
+
 .PHONY: test
-test: manifests generate fmt vet envtest ## Run tests.
+test: manifests generate fmt vet envtest lint ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" && \
-	go test $$(go list ./... | grep -v /e2e) -mod=$(BUILD_MODE) -coverprofile ./bin/cover.out
+	go test $$(go list ./... | grep -v /e2e) -mod=$(BUILD_MODE) -coverprofile ./bin/cover.out \
+	&& go tool cover -html=bin/cover.out -o bin/coverage.html \
 
 # TODO(user): To use a different vendor for e2e tests, modify the setup under 'tests/e2e'.
 # The default setup assumes Kind is pre-installed and builds/loads the Manager Docker image locally.
