@@ -1,4 +1,4 @@
-    ARG BASE_IMAGE=portal.works.prod.sbt:8999/sbt/ci90000459_slo/slo/container-8-ubi-sbt@sha256:199d774e11ad7614131de25bb12977231c8a4541099d9c89f7336309adea2136
+ARG BASE_IMAGE=portal.works.prod.sbt:8999/sbt/ci90000459_slo/slo/container-8-ubi-sbt@sha256:199d774e11ad7614131de25bb12977231c8a4541099d9c89f7336309adea2136
 FROM ${BASE_IMAGE}
 WORKDIR /
 
