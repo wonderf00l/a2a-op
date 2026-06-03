@@ -93,6 +93,7 @@ def onDistrib(app, distr) {
     if (distArtifactId == 'rtar-cfg') {
         sh "mkdir -p ./helm/application"  // Создаём папку, если её нет
         sh "cp -r ./config/helm/runtime-agent-registry ./helm/application/"  // Копируем с вложениями
+        sh "ls ./helm/application/runtime-agent-registry -o"
         distr.addConf('helm/')
         distr.addConf('distrib.yml')
     }
