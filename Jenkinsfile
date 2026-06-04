@@ -12,9 +12,7 @@ def onDistrib(app, distr) {
     devsecopsConfig = readYaml file: '../../package/conf/pipeline.yml'
     component = devsecopsConfig['fp']['component_code']
     def buildEnvs = env.getEnvironment()
-    def profile = buildEnvs['BUILD_PROFILE']
     def nexus_ci = buildEnvs['NEXUS_URL']
-    println("profile: $profile")
     def distArtifactId = buildEnvs['DIST_ARTIFACT_ID']
     println("distArtifactId: $distArtifactId")
     def version_meta = devsecopsConfig['fp']['version_meta']

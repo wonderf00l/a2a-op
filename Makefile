@@ -115,6 +115,14 @@ build: manifests generate fmt vet ## Build manager binary.
 	-o ./bin/manager \
 	./cmd/main.go
 
+.PHONY: build-no-vet
+build: manifests generate ## Build manager binary.
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+	-mod vendor \
+	$(revisionLinkerFlags) \
+	-a \
+	-o ./bin/manager \
+	./cmd/main.go
 
 .PHONY: run
 run: manifests generate fmt vet ## Run a controller from your host.
