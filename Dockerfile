@@ -1,27 +1,12 @@
-# Build the manager binary
-FROM portal.works.prod.sbt:8999/sbt_docker/ci90000182_sydevops/images_hub/golang-builder:1.26.1-alpine3.22 AS builder
-ARG TARGETOS
-ARG TARGETARCH
-
-WORKDIR /workspace
-
-# Copy the Go Modules manifests
-COPY go.mod go.mod
-COPY go.sum go.sum
-
-# Copy the Go source
-COPY api/ api/
-COPY cmd/ cmd/
-COPY internal/ internal/
-COPY pkg/ pkg/
-COPY vendor/ vendor/
-
-# Build
-RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -mod vendor -a -o manager cmd/main.go
-
-FROM portal.works.prod.sbt:8999/sbt_docker/ci90000182_sydevops/images_hub/sberlinux-9-x86_64-minimal:9.6.2-640_20251101.0
+ARG BASE_IMAGE=portal.works.prod.sbt:8999/sbt/ci90000459_slo/slo/container-8-ubi-sbt@sha256:199d774e11ad7614131de25bb12977231c8a4541099d9c89f7336309adea2136
+FROM ${BASE_IMAGE}
 WORKDIR /
-COPY --from=builder /workspace/manager .
-USER 65532:65532
+
+COPY bh/manager .
+
+RUN chmod 554 ./manager \
+    && chown 10001 ./manager
+
+USER 10001:10001
 
 ENTRYPOINT ["/manager"]
