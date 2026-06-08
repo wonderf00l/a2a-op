@@ -1,0 +1,22 @@
+# Build the manager binary
+ARG BASE_IMAGE=portal.works.prod.sbt:8999/sbt_docker/ci90000087_asgtmq/golang-builder:1.26.2-ubi9
+FROM ${BASE_IMAGE}
+
+ARG TARGETOS
+ARG TARGETARCH
+
+RUN mkdir -p /go/src/app/bin
+
+RUN go env -w GOPROXY=direct
+
+WORKDIR /go/src/app
+COPY . .
+
+ADD controller-build-tools.tar.gz .
+
+ARG BUILD_MODE=vendor
+ARG CONTROLLER_TOOLS_VERSION=v0.20.1
+ARG ENVTEST_K8S_VERSION=1.26.0
+
+RUN make test BUILD_MODE=${BUILD_MODE} CONTROLLER_TOOLS_VERSION=${CONTROLLER_TOOLS_VERSION} \
+    ENVTEST_K8S_VERSION=${ENVTEST_K8S_VERSION}
