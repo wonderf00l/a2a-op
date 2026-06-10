@@ -42,6 +42,7 @@ import (
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/config"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/controller"
+	httpserver "portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/http"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/mcp"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
@@ -242,6 +243,16 @@ func main() {
 		os.Exit(1)
 	}
 
+	httpAddr := cfg.HTTPAddr
+	if httpAddr == "" {
+		httpAddr = ":8080"
+	}
+	httpSrv := httpserver.NewServer(searchSvc, mcp.NewAccessChecker(accessRepo), httpAddr, zl)
+	if err := httpSrv.Start(ctx); err != nil {
+		setupLog.Error(err, "Failed to start HTTP server")
+		os.Exit(1)
+	}
+
 	setupLog.Info("Starting manager")
 	if err := mgr.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to run manager")
@@ -254,5 +265,9 @@ func main() {
 
 	if err := mcpSrv.Shutdown(shutCtx); err != nil {
 		zl.Error().Err(err).Msg("Failed to shutdown MCP server")
+	}
+
+	if err := httpSrv.Shutdown(shutCtx); err != nil {
+		zl.Error().Err(err).Msg("Failed to shutdown HTTP server")
 	}
 }

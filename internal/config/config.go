@@ -16,6 +16,7 @@ type Config struct {
 	MetricsAddr     string   `yaml:"metricsAddr" json:"metricsAddr"`
 	HealthAddr      string   `yaml:"healthAddr" json:"healthAddr"`
 	MCPAddr         string   `yaml:"mcpAddr" json:"mcpAddr"`
+	HTTPAddr        string   `yaml:"httpAddr" json:"httpAddr"`
 	// LogLevel задаёт уровень логирования: trace, debug, info, warn, error. По умолчанию info.
 	LogLevel string `yaml:"logLevel" json:"logLevel"`
 }
