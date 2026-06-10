@@ -13,6 +13,7 @@ import (
 
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 )
 
 // Server — MCP сервер, выставляющий AgentEntry как MCP resources.
@@ -20,6 +21,7 @@ type Server struct {
 	httpSrv       *http.Server
 	agentsReader  agententry.Reader
 	accessChecker *AccessChecker
+	searchService *search.Service
 	addr          string
 	logger        zerolog.Logger
 }
@@ -28,12 +30,14 @@ type Server struct {
 func NewServer(
 	agents agententry.Reader,
 	accessRules accessrule.Reader,
+	searchSvc *search.Service,
 	addr string,
 	logger zerolog.Logger,
 ) *Server {
 	return &Server{
 		agentsReader:  agents,
 		accessChecker: &AccessChecker{rulesReader: accessRules},
+		searchService: searchSvc,
 		addr:          addr,
 		logger:        logger.With().Str("component", "mcp").Logger(),
 	}

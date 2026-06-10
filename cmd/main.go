@@ -45,6 +45,7 @@ import (
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/mcp"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -234,7 +235,8 @@ func main() {
 
 	ctx := ctrl.SetupSignalHandler()
 
-	mcpSrv := mcp.NewServer(agentRepo, accessRepo, cfg.MCPAddr, zl)
+	searchSvc := search.NewService()
+	mcpSrv := mcp.NewServer(agentRepo, accessRepo, searchSvc, cfg.MCPAddr, zl)
 	if err := mcpSrv.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to start MCP server")
 		os.Exit(1)

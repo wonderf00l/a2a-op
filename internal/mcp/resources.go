@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 )
 
 // extractClientCN извлекает значение CN из DN-строки заголовка x-agent-CN.
@@ -174,7 +176,7 @@ func (s *Server) handleReadAgentBySkill(ctx context.Context, req mcp.ReadResourc
 	return nil, fmt.Errorf("no accessible agent with skill %q", skill)
 }
 
-// registerResources регистрирует MCP resources на сервере.
+// registerResources регистрирует MCP resources и tools на сервере.
 // Подключает read handler через шаблон и list hook для динамической фильтрации по доступу.
 func registerResources(srv *Server, mcpServer *mcpserver.MCPServer) {
 	template := mcp.NewResourceTemplate(
@@ -194,4 +196,88 @@ func registerResources(srv *Server, mcpServer *mcpserver.MCPServer) {
 	mcpServer.AddResourceTemplate(template, srv.handleReadResource)
 	mcpServer.AddResourceTemplate(skillTemplate, srv.handleReadAgentBySkill)
 	mcpServer.GetHooks().AddAfterListResources(srv.handleListResources)
+
+	mcpServer.AddTool(
+		mcp.NewTool("v1_agents_terms",
+			mcp.WithDescription("Lookup existing skills and tags from registered agent cards"),
+			mcp.WithString("q", mcp.Description("Lexical search query (case-insensitive)")),
+			mcp.WithNumber("limit", mcp.Description("Max values per group (default 10, max 50)")),
+		),
+		srv.handleV1AgentsTerms,
+	)
+
+	mcpServer.AddTool(
+		mcp.NewTool("v1_agents_search",
+			mcp.WithDescription("Search agents by text, skills and tags"),
+			mcp.WithString("request", mcp.Required(), mcp.Description("AgentSearchRequest JSON")),
+		),
+		srv.handleV1AgentsSearch,
+	)
+}
+
+// handleV1AgentsTerms обрабатывает MCP tool v1_agents_terms — автодополнение skills и tags.
+func (s *Server) handleV1AgentsTerms(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	q := mcp.ParseString(req, "q", "")
+	limit := mcp.ParseInt(req, "limit", 0)
+
+	s.logger.Debug().Str("handler", "tools/v1_agents_terms").Str("q", q).Int("limit", limit).Msg("запрос автодополнения")
+
+	resp, err := s.searchService.Terms(ctx, search.TermsRequest{Q: q, Limit: limit})
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("terms error: %v", err)), nil
+	}
+
+	result, err := mcp.NewToolResultJSON(resp)
+	if err != nil {
+		return nil, fmt.Errorf("marshal terms response: %w", err)
+	}
+
+	return result, nil
+}
+
+// handleV1AgentsSearch обрабатывает MCP tool v1_agents_search — поиск агентов с фильтрацией по CN.
+func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	rawCN := req.Header.Get("x-agent-CN")
+	cn, err := extractClientCN(rawCN)
+	if err != nil {
+		return nil, fmt.Errorf("extracting client CN: %w", err)
+	}
+
+	requestJSON, err := req.RequireString("request")
+	if err != nil {
+		return nil, fmt.Errorf("missing required argument 'request': %w", err)
+	}
+
+	var searchReq search.AgentSearchRequest
+	if err := json.Unmarshal([]byte(requestJSON), &searchReq); err != nil {
+		return nil, fmt.Errorf("parsing request JSON: %w", err)
+	}
+
+	s.logger.Debug().Str("handler", "tools/v1_agents_search").Str("cn", cn).Msg("поиск агентов")
+
+	searchResp, err := s.searchService.Search(ctx, searchReq)
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("search error: %v", err)), nil
+	}
+
+	// Фильтрация результатов по правилам доступа клиента.
+	filtered := make([]search.AgentSearchItem, 0, len(searchResp.Items))
+	for _, item := range searchResp.Items {
+		allowed, aErr := s.accessChecker.CheckAccess(ctx, item.AgentID, cn)
+		if aErr != nil {
+			s.logger.Warn().Err(aErr).Str("agentId", item.AgentID).Msg("v1_agents_search: ошибка проверки доступа, пропускаем")
+			continue
+		}
+		if !allowed {
+			continue
+		}
+		filtered = append(filtered, item)
+	}
+
+	result, err := mcp.NewToolResultJSON(search.AgentSearchResponse{Items: filtered})
+	if err != nil {
+		return nil, fmt.Errorf("marshal search response: %w", err)
+	}
+
+	return result, nil
 }
