@@ -175,6 +175,18 @@ func (m *MemoryCache) List(_ context.Context) ([]v1alpha2.AgentEntry, error) {
 	return result, nil
 }
 
+// GetByNsName возвращает AgentEntry по ключу контроллера namespace/name.
+func (m *MemoryCache) GetByNsName(_ context.Context, nsName string) (v1alpha2.AgentEntry, bool, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	obj, ok := m.byNsName[nsName]
+	if !ok {
+		return v1alpha2.AgentEntry{}, false, nil
+	}
+	return obj, true, nil
+}
+
 // GetBySkill возвращает все AgentEntry, у которых skill присутствует в agentCard JSON.
 // При коллизиях (несколько агентов с одним skill) возвращает все.
 // Никогда не возвращает nil срез.

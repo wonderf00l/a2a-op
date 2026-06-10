@@ -206,10 +206,12 @@ func main() {
 	}
 
 	agentRepo := agententry.NewMemoryCache()
+	searchSvc := search.NewService()
 	if err := controller.NewAgentEntryReconciler(
 		mgr.GetClient(),
 		zl.With().Str("controller", "agententry").Logger(),
 		agentRepo,
+		searchSvc,
 	).SetupWithManager(mgr, cfg.WatchNamespaces); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "AgentEntry")
 		os.Exit(1)
@@ -236,7 +238,6 @@ func main() {
 
 	ctx := ctrl.SetupSignalHandler()
 
-	searchSvc := search.NewService()
 	mcpSrv := mcp.NewServer(agentRepo, accessRepo, searchSvc, cfg.MCPAddr, zl)
 	if err := mcpSrv.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to start MCP server")

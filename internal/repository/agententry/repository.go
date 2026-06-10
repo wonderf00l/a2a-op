@@ -14,8 +14,15 @@ type Reader interface {
 	// GetBySkill возвращает AgentEntry, у которых skill присутствует в agentCard JSON.
 	// При коллизиях (несколько агентов с одним skill) возвращает все.
 	GetBySkill(ctx context.Context, skill string) ([]v1alpha2.AgentEntry, error)
+	// GetByNsName возвращает AgentEntry по ключу контроллера namespace/name.
+	GetByNsName(ctx context.Context, nsName string) (v1alpha2.AgentEntry, bool, error)
 }
 
 // Repository — полный интерфейс для контроллера.
 // KRead=EntryKey (бизнес-ключ для Get), KWrite=string (nsName для Upsert/Delete).
-type Repository = repository.BaseRepository[EntryKey, string, v1alpha2.AgentEntry]
+// Расширяет BaseRepository методом GetByNsName для поиска до удаления.
+type Repository interface {
+	repository.BaseRepository[EntryKey, string, v1alpha2.AgentEntry]
+	// GetByNsName возвращает AgentEntry по ключу контроллера namespace/name.
+	GetByNsName(ctx context.Context, nsName string) (v1alpha2.AgentEntry, bool, error)
+}

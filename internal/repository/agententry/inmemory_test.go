@@ -378,8 +378,66 @@ func TestMemoryCacheGetBySkill(t *testing.T) {
 	}
 }
 
-// TestMemoryCacheUpsertKeyChange проверяет что при изменении EntryKey объекта
-// старый ключ удаляется из индекса, новый добавляется.
+// TestMemoryCacheGetByNsName проверяет поиск по ключу контроллера namespace/name.
+func TestMemoryCacheGetByNsName(t *testing.T) {
+	ctx := context.Background()
+
+	tests := []struct {
+		name      string
+		setup     func(c *MemoryCache)
+		nsName    string
+		wantFound bool
+		wantName  string
+	}{
+		{
+			name: "найден по nsName",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0"))
+			},
+			nsName:    "default/foo",
+			wantFound: true,
+			wantName:  "foo",
+		},
+		{
+			name:      "не найден — пустой кеш",
+			setup:     func(c *MemoryCache) {},
+			nsName:    "default/foo",
+			wantFound: false,
+		},
+		{
+			name: "не найден — другой nsName",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0"))
+			},
+			nsName:    "default/bar",
+			wantFound: false,
+		},
+		{
+			name: "не найден после удаления",
+			setup: func(c *MemoryCache) {
+				_ = c.Upsert(ctx, "default/foo", makeEntry("foo", "agent-1", "A2A", "1.0"))
+				_ = c.Delete(ctx, "default/foo")
+			},
+			nsName:    "default/foo",
+			wantFound: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := NewMemoryCache()
+			tt.setup(c)
+
+			got, found, err := c.GetByNsName(ctx, tt.nsName)
+			require.NoError(t, err)
+			require.Equal(t, tt.wantFound, found)
+			if tt.wantFound {
+				require.Equal(t, tt.wantName, got.Name)
+			}
+		})
+	}
+}
+
 func TestMemoryCacheUpsertKeyChange(t *testing.T) {
 	ctx := context.Background()
 	c := NewMemoryCache()

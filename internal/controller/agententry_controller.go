@@ -28,18 +28,20 @@ import (
 
 	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 )
 
 // AgentEntryReconciler реализует reconciler для CRD AgentEntry.
 type AgentEntryReconciler struct {
 	client.Client
-	Log  zerolog.Logger
-	Repo agententry.Repository
+	Log    zerolog.Logger
+	Repo   agententry.Repository
+	Search *search.Service
 }
 
 // NewAgentEntryReconciler создаёт новый AgentEntryReconciler.
-func NewAgentEntryReconciler(c client.Client, log zerolog.Logger, repo agententry.Repository) *AgentEntryReconciler {
-	return &AgentEntryReconciler{Client: c, Log: log, Repo: repo}
+func NewAgentEntryReconciler(c client.Client, log zerolog.Logger, repo agententry.Repository, searchSvc *search.Service) *AgentEntryReconciler {
+	return &AgentEntryReconciler{Client: c, Log: log, Repo: repo, Search: searchSvc}
 }
 
 // +kubebuilder:rbac:groups=ai.synapse.sber,resources=agententries,verbs=get;list;watch;create;update;patch;delete
@@ -57,9 +59,15 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			key := req.Namespace + "/" + req.Name
 
 			log.Info().Msg("объект не найден в k8s, удаляем из репозитория")
+
+			existing, ok, _ := r.Repo.GetByNsName(ctx, key)
 			if dErr := r.Repo.Delete(ctx, key); dErr != nil {
 				log.Error().Err(dErr).Msg("не удалось удалить из репозитория")
 				return ctrl.Result{}, dErr
+			}
+
+			if ok {
+				r.Search.DeleteAgent(existing.Spec.AgentId)
 			}
 
 			log.Info().Msg("объект удалён из репозитория")
@@ -80,6 +88,8 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 			log.Error().Err(err).Msg("не удалось удалить из репозитория")
 			return ctrl.Result{}, err
 		}
+
+		r.Search.DeleteAgent(obj.Spec.AgentId)
 
 		log.Info().Msg("объект удалён из репозитория")
 		return ctrl.Result{}, nil
@@ -103,6 +113,8 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 		return ctrl.Result{}, err
 	}
+
+	r.Search.UpsertAgent(obj)
 
 	obj.Status = v1alpha2.AgentEntryStatus{
 		Phase:              v1alpha2.AgentEntryPhaseStored,

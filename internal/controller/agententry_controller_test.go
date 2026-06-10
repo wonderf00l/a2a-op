@@ -29,6 +29,7 @@ import (
 
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 )
 
 var _ = Describe("AgentEntry Controller", func() {
@@ -82,16 +83,25 @@ var _ = Describe("AgentEntry Controller", func() {
 
 		It("should successfully reconcile the resource", func() {
 			By("Reconciling the created resource")
+			repo := agententry.NewMemoryCache()
+			searchSvc := search.NewService()
 			controllerReconciler := NewAgentEntryReconciler(
 				k8sClient,
 				zerolog.Nop(),
-				agententry.NewMemoryCache(),
+				repo,
+				searchSvc,
 			)
 
 			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{
 				NamespacedName: typeNamespacedName,
 			})
 			Expect(err).NotTo(HaveOccurred())
+
+			By("Verifying agent appears in search index after reconcile")
+			resp, err := searchSvc.Search(ctx, search.AgentSearchRequest{Text: "Test Agent", Limit: 5})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(resp.Items).NotTo(BeEmpty())
+			Expect(resp.Items[0].AgentID).To(Equal("agent-1"))
 		})
 	})
 })
