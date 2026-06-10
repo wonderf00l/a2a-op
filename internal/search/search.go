@@ -1,0 +1,416 @@
+package search
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode"
+
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
+)
+
+// Request/response types
+
+// TermsRequest — параметры запроса автодополнения (skills / tags).
+type TermsRequest struct {
+	Q     string
+	Limit int
+}
+
+// TermsResponse — результат запроса автодополнения.
+type TermsResponse struct {
+	Skills []string `json:"skills"`
+	Tags   []string `json:"tags"`
+}
+
+// AgentSearchRequest — параметры полнотекстового/фасетного поиска агентов.
+type AgentSearchRequest struct {
+	Text   string   `json:"text,omitempty"`
+	Skills []string `json:"skills,omitempty"`
+	Tags   []string `json:"tags,omitempty"`
+	Limit  int      `json:"limit,omitempty"`
+}
+
+// AgentSearchResponse — результаты поиска агентов.
+type AgentSearchResponse struct {
+	Items []AgentSearchItem `json:"items"`
+}
+
+// AgentSearchItem — одна запись в результатах поиска.
+type AgentSearchItem struct {
+	AgentID     string   `json:"agentId"`
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	Endpoint    string   `json:"endpoint"`
+	Score       int      `json:"score"`
+	Skill       string   `json:"skill,omitempty"`
+	Matched     []string `json:"matched"`
+}
+
+// Internal types
+
+// AgentRecord — внутреннее представление агента в поисковом индексе.
+type AgentRecord struct {
+	ID          string
+	RawCardType string
+	Name        string
+	Description string
+	Tags        []string
+	Endpoint    string
+	Skills      []SkillRef
+}
+
+// SkillRef — описание навыка агента.
+type SkillRef struct {
+	ID          string
+	Name        string
+	Description string
+	Tags        []string
+}
+
+// Service — потокобезопасный поисковый сервис по агентам.
+// Индексирует агентов по skill ID и тегам для быстрого автодополнения и фасетного поиска.
+type Service struct {
+	mu     sync.RWMutex
+	agents map[string]AgentRecord
+	skills map[string]map[string]struct{} // normalized skill ID → множество agent ID
+	tags   map[string]map[string]struct{} // normalized tag → множество agent ID
+}
+
+// NewService создаёт новый экземпляр Service.
+func NewService() *Service {
+	return &Service{
+		agents: make(map[string]AgentRecord),
+		skills: make(map[string]map[string]struct{}),
+		tags:   make(map[string]map[string]struct{}),
+	}
+}
+
+// UpsertAgent добавляет или обновляет агента в поисковом индексе.
+// При обновлении корректно удаляет старые записи индексов перед добавлением новых.
+func (s *Service) UpsertAgent(entry v1alpha2.AgentEntry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	id := entry.Spec.AgentId
+
+	skills, tags := parseCard(entry.Spec.AgentCard)
+
+	rec := AgentRecord{
+		ID:          id,
+		RawCardType: entry.Spec.Protocol,
+		Name:        entry.Spec.Name,
+		Description: entry.Spec.Description,
+		Endpoint:    buildEndpoint(entry.Spec.Transport),
+		Skills:      skills,
+	}
+
+	// Aggregate tags from skills
+	for _, skill := range rec.Skills {
+		tags = append(tags, skill.Tags...)
+	}
+	// Normalize and deduplicate tags
+	var normTags []string
+	for _, t := range tags {
+		normTags = append(normTags, normalize(t))
+	}
+	rec.Tags = dedupe(normTags)
+
+	// Remove old index entries before inserting new ones
+	if old, ok := s.agents[id]; ok {
+		for _, sk := range old.Skills {
+			skID := normalize(sk.ID)
+			delete(s.skills[skID], id)
+			if len(s.skills[skID]) == 0 {
+				delete(s.skills, skID)
+			}
+		}
+		for _, tag := range old.Tags {
+			delete(s.tags[tag], id)
+			if len(s.tags[tag]) == 0 {
+				delete(s.tags, tag)
+			}
+		}
+	}
+
+	// Update agent record and indices
+	s.agents[id] = rec
+	for _, skill := range rec.Skills {
+		skID := normalize(skill.ID)
+		if s.skills[skID] == nil {
+			s.skills[skID] = make(map[string]struct{})
+		}
+		s.skills[skID][id] = struct{}{}
+	}
+	for _, tag := range rec.Tags {
+		if s.tags[tag] == nil {
+			s.tags[tag] = make(map[string]struct{})
+		}
+		s.tags[tag][id] = struct{}{}
+	}
+}
+
+// DeleteAgent удаляет агента из поискового индекса. Нет-оп если агент не найден.
+func (s *Service) DeleteAgent(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if rec, ok := s.agents[id]; ok {
+		for _, skill := range rec.Skills {
+			skID := normalize(skill.ID)
+			delete(s.skills[skID], id)
+			if len(s.skills[skID]) == 0 {
+				delete(s.skills, skID)
+			}
+		}
+		for _, tag := range rec.Tags {
+			delete(s.tags[tag], id)
+			if len(s.tags[tag]) == 0 {
+				delete(s.tags, tag)
+			}
+		}
+		delete(s.agents, id)
+	}
+}
+
+// Terms возвращает skills и tags, соответствующие запросу q (автодополнение).
+// При пустом q возвращает наиболее популярные термины по убыванию числа агентов.
+func (s *Service) Terms(ctx context.Context, req TermsRequest) (TermsResponse, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	q := normalize(req.Q)
+	limit := req.Limit
+	if limit <= 0 {
+		limit = 10
+	}
+	if limit > 50 {
+		limit = 50
+	}
+
+	skillMatches := make(map[string]int)
+	tagMatches := make(map[string]int)
+
+	if q == "" {
+		// Return most popular (by agent count)
+		for skill, agents := range s.skills {
+			skillMatches[skill] = len(agents)
+		}
+		for tag, agents := range s.tags {
+			tagMatches[tag] = len(agents)
+		}
+	} else {
+		// Lexical search — iterate normalized index keys directly
+		for skID, agents := range s.skills {
+			if contains(skID, q) {
+				skillMatches[skID] = len(agents)
+			}
+		}
+		for tag, agents := range s.tags {
+			if contains(tag, q) {
+				tagMatches[tag] = len(agents)
+			}
+		}
+	}
+
+	// Sort and limit
+	skills := sortByCountDesc(skillMatches, limit)
+	tags := sortByCountDesc(tagMatches, limit)
+
+	return TermsResponse{Skills: skills, Tags: tags}, nil
+}
+
+// Search выполняет поиск агентов по тексту, skills и tags.
+// Хотя бы один из параметров должен быть непустым.
+func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSearchResponse, error) {
+	if req.Text == "" && len(req.Skills) == 0 && len(req.Tags) == 0 {
+		return AgentSearchResponse{}, fmt.Errorf("INVALID_QUERY: at least one of text/skills/tags required")
+	}
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	limit := req.Limit
+	if limit <= 0 {
+		limit = 3
+	}
+	if limit > 20 {
+		limit = 20
+	}
+
+	tokens := tokenize(req.Text)
+
+	var results []AgentSearchItem
+
+	for _, rec := range s.agents {
+		score := 0
+		var matched []string
+		matchedSkill := ""
+
+		// Skill score
+		skillScore := 0
+		for _, reqSkill := range req.Skills {
+			for _, sk := range rec.Skills {
+				if normalize(sk.ID) == normalize(reqSkill) {
+					skillScore += 100
+					matchedSkill = sk.ID
+					matched = append(matched, "skill: "+sk.ID)
+					break
+				}
+			}
+		}
+		if skillScore > 100 {
+			skillScore = 100
+		}
+		score += skillScore
+
+		// Tag score
+		tagScore := 0
+		for _, reqTag := range req.Tags {
+			rtNorm := normalize(reqTag)
+			for _, tag := range rec.Tags {
+				if tag == rtNorm {
+					tagScore += 30
+					matched = append(matched, "tag: "+tag)
+					break
+				}
+			}
+		}
+		if tagScore > 120 {
+			tagScore = 120
+		}
+		score += tagScore
+
+		// Text score
+		textScore := 0
+		for _, token := range tokens {
+			if strings.Contains(normalize(rec.Name), token) {
+				textScore += 15
+				matched = append(matched, "name contains: "+token)
+			}
+			if strings.Contains(normalize(rec.Description), token) {
+				textScore += 8
+				matched = append(matched, "description contains: "+token)
+			}
+		}
+		if textScore > 120 {
+			textScore = 120
+		}
+		score += textScore
+
+		if score > 0 {
+			results = append(results, AgentSearchItem{
+				AgentID:     rec.ID,
+				Name:        rec.Name,
+				Description: rec.Description,
+				Endpoint:    rec.Endpoint,
+				Score:       score,
+				Skill:       matchedSkill,
+				Matched:     matched,
+			})
+		}
+	}
+
+	// Sort by score desc, then name asc
+	sort.Slice(results, func(i, j int) bool {
+		if results[i].Score != results[j].Score {
+			return results[i].Score > results[j].Score
+		}
+		return results[i].Name < results[j].Name
+	})
+
+	if len(results) > limit {
+		results = results[:limit]
+	}
+
+	return AgentSearchResponse{Items: results}, nil
+}
+
+// Helper functions
+func parseCard(cardJSON string) ([]SkillRef, []string) {
+	var card struct {
+		Skills []SkillRef `json:"skills,omitempty"`
+		Tags   []string   `json:"tags,omitempty"`
+	}
+	if cardJSON != "" {
+		json.Unmarshal([]byte(cardJSON), &card)
+	}
+	return card.Skills, card.Tags
+}
+
+func normalize(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+func tokenize(text string) []string {
+	text = normalize(text)
+	var tokens []string
+	var current []rune
+
+	for _, r := range text {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			current = append(current, r)
+		} else {
+			if len(current) >= 3 {
+				tokens = append(tokens, string(current))
+			}
+			current = nil
+		}
+	}
+	if len(current) >= 3 {
+		tokens = append(tokens, string(current))
+	}
+
+	return dedupe(tokens)
+}
+
+func buildEndpoint(t v1alpha2.AgentEntryTransport) string {
+	proto := "http"
+	path := t.BasePath
+	if path == "" {
+		path = "/"
+	}
+	return proto + "://" + t.Host + ":" + strconv.Itoa(int(t.Port)) + path
+}
+
+func contains(haystack, needle string) bool {
+	return strings.Contains(haystack, needle)
+}
+
+func dedupe(slice []string) []string {
+	seen := make(map[string]bool)
+	var result []string
+	for _, v := range slice {
+		if !seen[v] {
+			seen[v] = true
+			result = append(result, v)
+		}
+	}
+	return result
+}
+
+func sortByCountDesc(m map[string]int, limit int) []string {
+	type kv struct {
+		key   string
+		count int
+	}
+	var pairs []kv
+	for k, v := range m {
+		pairs = append(pairs, kv{k, v})
+	}
+	sort.Slice(pairs, func(i, j int) bool {
+		if pairs[i].count != pairs[j].count {
+			return pairs[i].count > pairs[j].count
+		}
+		return pairs[i].key < pairs[j].key
+	})
+	var result []string
+	for i := 0; i < len(pairs) && i < limit; i++ {
+		result = append(result, pairs[i].key)
+	}
+	return result
+}
