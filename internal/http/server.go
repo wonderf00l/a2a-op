@@ -72,6 +72,13 @@ func (s *Server) Start(ctx context.Context) error {
 	case <-time.After(200 * time.Millisecond):
 		s.logger.Info().Str("addr", s.addr).Msg("HTTP REST сервер готов")
 
+		// Catch late errors and log them
+		go func() {
+			if err := <-errCh; err != nil && !errors.Is(err, http.ErrServerClosed) {
+				s.logger.Error().Err(err).Msg("HTTP REST server runtime error")
+			}
+		}()
+
 		return nil
 	}
 }
@@ -95,6 +102,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 func extractCN(header string) (string, error) {
 	for _, part := range strings.Split(header, ",") {
 		if cn, ok := strings.CutPrefix(strings.TrimSpace(part), "CN="); ok {
+			if cn == "" {
+				return "", errors.New("CN value is empty")
+			}
 			return cn, nil
 		}
 	}
@@ -338,16 +348,17 @@ func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var found *json.RawMessage
+	var foundCard string
+	var found bool
 	for i := range entries {
 		if entries[i].Spec.AgentId == name {
-			raw := json.RawMessage(entries[i].Spec.AgentCard)
-			found = &raw
+			foundCard = entries[i].Spec.AgentCard
+			found = true
 			break
 		}
 	}
 
-	if found == nil {
+	if !found {
 		s.logger.Info().
 			Str("op", "registry.access.decision").
 			Str("channel", "http").
@@ -397,5 +408,5 @@ func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
 		Msg("v1_agents_get решение по доступу")
 
 	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(*found)
+	_, _ = w.Write([]byte(foundCard))
 }
