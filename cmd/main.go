@@ -248,7 +248,7 @@ func main() {
 	if httpAddr == "" {
 		httpAddr = ":8080"
 	}
-	httpSrv := httpserver.NewServer(searchSvc, mcp.NewAccessChecker(accessRepo), httpAddr, zl)
+	httpSrv := httpserver.NewServer(searchSvc, agentRepo, mcp.NewAccessChecker(accessRepo), httpAddr, zl)
 	if err := httpSrv.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to start HTTP server")
 		os.Exit(1)

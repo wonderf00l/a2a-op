@@ -17,6 +17,7 @@ import (
 	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/mcp"
 	accessmocks "portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule/mocks"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 )
 
@@ -25,6 +26,26 @@ func newTestServer(t *testing.T, svc *search.Service, mockRules *accessmocks.Moc
 
 	return &Server{
 		searchService: svc,
+		agentRepo:     agententry.NewMemoryCache(),
+		accessChecker: mcp.NewAccessChecker(mockRules),
+		logger:        zerolog.Nop(),
+	}
+}
+
+// newTestServerWithRepo как newTestServer, но позволяет передать заранее
+// сконфигурированный agentRepo (с уже Upserted-агентами). Используется в тестах
+// /v1/agents и /v1/agents/{name}.
+func newTestServerWithRepo(
+	t *testing.T,
+	svc *search.Service,
+	repo agententry.Reader,
+	mockRules *accessmocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice],
+) *Server {
+	t.Helper()
+
+	return &Server{
+		searchService: svc,
+		agentRepo:     repo,
 		accessChecker: mcp.NewAccessChecker(mockRules),
 		logger:        zerolog.Nop(),
 	}
@@ -324,4 +345,197 @@ func TestHandleSearch_MethodNotAllowed(t *testing.T) {
 
 	require.Equal(t, http.StatusMethodNotAllowed, w.Code)
 	require.Equal(t, "METHOD_NOT_ALLOWED", errorCode(t, w.Body))
+}
+
+// --- /v1/agents (list) ---
+
+func TestHandleList_HappyPath(t *testing.T) {
+	const clientCN = "CI11111111"
+
+	repo := agententry.NewMemoryCache()
+	_ = repo.Upsert(t.Context(), "ns/credit", makeAgentEntry("credit-agent", "Credit Agent", "credit-check"))
+	_ = repo.Upsert(t.Context(), "ns/translate", makeAgentEntry("translate-agent", "Translate Agent", "translate"))
+
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
+		makeAllowRule("credit-agent", clientCN),
+		makeAllowRule("translate-agent", clientCN),
+	}, nil).AnyTimes()
+
+	srv := newTestServerWithRepo(t, search.NewService(), repo, mockRules)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/agents", nil)
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleList(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, "application/json", w.Header().Get("Content-Type"))
+
+	var got []json.RawMessage
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&got))
+	require.Len(t, got, 2)
+}
+
+func TestHandleList_CNFiltering(t *testing.T) {
+	const (
+		allowedAgent = "allowed-agent"
+		deniedAgent  = "denied-agent"
+		clientCN     = "CI11111111"
+	)
+
+	repo := agententry.NewMemoryCache()
+	_ = repo.Upsert(t.Context(), "ns/allowed", makeAgentEntry(allowedAgent, "Allowed", "translate"))
+	_ = repo.Upsert(t.Context(), "ns/denied", makeAgentEntry(deniedAgent, "Denied", "translate"))
+
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
+		makeAllowRule(allowedAgent, clientCN),
+	}, nil).AnyTimes()
+
+	srv := newTestServerWithRepo(t, search.NewService(), repo, mockRules)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/agents", nil)
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleList(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var got []json.RawMessage
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&got))
+	require.Len(t, got, 1, "denied agent must be filtered out")
+}
+
+func TestHandleList_RequiresCN(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+
+	srv := newTestServerWithRepo(t, search.NewService(), agententry.NewMemoryCache(), mockRules)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/agents", nil)
+	w := httptest.NewRecorder()
+	srv.handleList(w, req)
+
+	require.Equal(t, http.StatusUnauthorized, w.Code)
+	require.Equal(t, "UNAUTHORIZED", errorCode(t, w.Body))
+}
+
+func TestHandleList_MethodNotAllowed(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+
+	srv := newTestServerWithRepo(t, search.NewService(), agententry.NewMemoryCache(), mockRules)
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/agents", nil)
+	w := httptest.NewRecorder()
+	srv.handleList(w, req)
+
+	require.Equal(t, http.StatusMethodNotAllowed, w.Code)
+	require.Equal(t, "METHOD_NOT_ALLOWED", errorCode(t, w.Body))
+}
+
+// --- /v1/agents/{name} (get) ---
+
+func TestHandleGet_HappyPath(t *testing.T) {
+	const clientCN = "CI11111111"
+
+	repo := agententry.NewMemoryCache()
+	_ = repo.Upsert(t.Context(), "ns/credit", makeAgentEntry("credit-agent", "Credit Agent", "credit-check"))
+
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
+		makeAllowRule("credit-agent", clientCN),
+	}, nil).AnyTimes()
+
+	srv := newTestServerWithRepo(t, search.NewService(), repo, mockRules)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/agents/credit-agent", nil)
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleGet(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
+	var got map[string]any
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&got))
+	skills, ok := got["skills"].([]any)
+	require.True(t, ok, "agentCard JSON should expose skills array, got: %v", got)
+	require.Len(t, skills, 1)
+}
+
+func TestHandleGet_MissingAgentReturns404(t *testing.T) {
+	const clientCN = "CI11111111"
+
+	repo := agententry.NewMemoryCache()
+
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return(nil, nil).AnyTimes()
+
+	srv := newTestServerWithRepo(t, search.NewService(), repo, mockRules)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/agents/nope", nil)
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleGet(w, req)
+
+	require.Equal(t, http.StatusNotFound, w.Code)
+	require.Equal(t, "NOT_FOUND", errorCode(t, w.Body))
+}
+
+func TestHandleGet_DeniedReturns404(t *testing.T) {
+	// Денайл не должен раскрывать существование агента — отдаём такой же 404,
+	// как для отсутствующего агента.
+	const clientCN = "CI-NOPE"
+
+	repo := agententry.NewMemoryCache()
+	_ = repo.Upsert(t.Context(), "ns/secret", makeAgentEntry("secret-agent", "Secret", "translate"))
+
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return(nil, nil).AnyTimes() // никаких разрешений
+
+	srv := newTestServerWithRepo(t, search.NewService(), repo, mockRules)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/agents/secret-agent", nil)
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleGet(w, req)
+
+	require.Equal(t, http.StatusNotFound, w.Code)
+	require.Equal(t, "NOT_FOUND", errorCode(t, w.Body))
+}
+
+func TestHandleGet_RequiresCN(t *testing.T) {
+	repo := agententry.NewMemoryCache()
+	_ = repo.Upsert(t.Context(), "ns/credit", makeAgentEntry("credit-agent", "Credit", "credit-check"))
+
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+
+	srv := newTestServerWithRepo(t, search.NewService(), repo, mockRules)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/agents/credit-agent", nil)
+	w := httptest.NewRecorder()
+	srv.handleGet(w, req)
+
+	require.Equal(t, http.StatusUnauthorized, w.Code)
+	require.Equal(t, "UNAUTHORIZED", errorCode(t, w.Body))
+}
+
+func TestHandleGet_RejectsTrailingSegments(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+
+	srv := newTestServerWithRepo(t, search.NewService(), agententry.NewMemoryCache(), mockRules)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/agents/foo/bar", nil)
+	req.Header.Set("x-agent-CN", "CN=CI-OK")
+	w := httptest.NewRecorder()
+	srv.handleGet(w, req)
+
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	require.Equal(t, "INVALID_NAME", errorCode(t, w.Body))
 }
