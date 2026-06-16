@@ -8,9 +8,20 @@ spec:
   selector:
     istio: {{ .Values.gateway.label }}
   servers:
+  {{- if .Values.ports }}
+  {{- range .Values.ports }}
+  - port:
+      number: {{ .port }}
+      name: {{ .name }}
+      protocol: HTTP
+    hosts:
+    - {{ .host | quote }}
+  {{- end }}
+  {{- else }}
   - port:
       number: {{ .Values.mcpPort }}
       name: http
       protocol: HTTP
     hosts:
-    - {{ .Values.mcpHost }}
+    - {{ .Values.mcpHost | quote }}
+  {{- end }}

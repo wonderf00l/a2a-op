@@ -1,3 +1,39 @@
+{{- if .Values.ports }}
+{{- range .Values.ports }}
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ include "istio-egress.fullname" $ }}-{{ .name }}-vs
+  namespace: {{ $.Release.Namespace }}
+spec:
+  hosts:
+  - {{ .host | quote }}
+  gateways:
+  - mesh
+  - {{ include "istio-egress.fullname" $ }}
+  http:
+  - match:
+    - gateways:
+      - mesh
+      port: {{ .port }}
+    route:
+    - destination:
+        host: {{ include "istio-egress.egressGatewayHost" $ }}
+        subset: mcp
+        port:
+          number: {{ .port }}
+  - match:
+    - gateways:
+      - {{ include "istio-egress.fullname" $ }}
+      port: {{ .port }}
+    route:
+    - destination:
+        host: {{ .host | quote }}
+        port:
+          number: {{ .port }}
+---
+{{- end }}
+{{- else }}
 apiVersion: networking.istio.io/v1beta1
 kind: VirtualService
 metadata:
@@ -7,12 +43,9 @@ spec:
   hosts:
   - {{ .Values.mcpHost }}
   gateways:
-  # mesh — для трафика от sidecar'ов (busybox → egress gateway)
   - mesh
-  # egress gateway — для трафика из egress gateway (→ destination)
   - {{ include "istio-egress.fullname" . }}
   http:
-  # Правило 1: трафик из mesh (от pods) → направляем в egress gateway
   - match:
     - gateways:
       - mesh
@@ -23,7 +56,6 @@ spec:
         subset: mcp
         port:
           number: {{ .Values.mcpPort }}
-  # Правило 2: трафик из egress gateway → направляем к destination (ingress gateway через ServiceEntry)
   - match:
     - gateways:
       - {{ include "istio-egress.fullname" . }}
@@ -33,3 +65,4 @@ spec:
         host: {{ .Values.mcpHost }}
         port:
           number: {{ .Values.mcpPort }}
+{{- end }}

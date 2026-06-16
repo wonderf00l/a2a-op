@@ -1,16 +1,36 @@
+{{- if .Values.ports }}
+{{- range .Values.ports }}
+apiVersion: networking.istio.io/v1beta1
+kind: ServiceEntry
+metadata:
+  name: {{ include "istio-egress.fullname" $ }}-{{ .name }}-se
+  namespace: {{ $.Release.Namespace }}
+spec:
+  hosts:
+  - {{ .host | quote }}
+  addresses:
+  - {{ .virtualIP }}
+  ports:
+  - number: {{ .port }}
+    name: http
+    protocol: HTTP
+  location: MESH_EXTERNAL
+  resolution: DNS
+  endpoints:
+  - address: {{ .ingressGateway.host }}
+    ports:
+      http: {{ .ingressGateway.port }}
+---
+{{- end }}
+{{- else }}
 apiVersion: networking.istio.io/v1beta1
 kind: ServiceEntry
 metadata:
   name: {{ include "istio-egress.fullname" . }}-mcp
   namespace: {{ .Release.Namespace }}
 spec:
-  # Виртуальный hostname, по которому busybox обращается к MCP серверу.
-  # Istio перехватывает трафик на этот хост и маршрутизирует через egress gateway.
   hosts:
   - {{ .Values.mcpHost }}
-  # Синтетический IP для DNS-резолвинга при ISTIO_META_DNS_AUTO_ALLOCATE=false.
-  # Sidecar перехватит TCP на этот адрес и отроутит через VirtualService.
-  # Диапазон 240.240.0.0/16 зарезервирован и не маршрутизируется в кластере.
   addresses:
   - {{ .Values.mcpVirtualIP }}
   ports:
@@ -18,9 +38,9 @@ spec:
     name: http
     protocol: HTTP
   location: MESH_EXTERNAL
-  # DNS resolution: Istio разрешает адреса из endpoints через DNS кластера
   resolution: DNS
   endpoints:
   - address: {{ .Values.ingressGateway.host }}
     ports:
       http: {{ .Values.ingressGateway.port }}
+{{- end }}

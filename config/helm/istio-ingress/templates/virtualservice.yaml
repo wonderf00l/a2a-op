@@ -1,3 +1,24 @@
+{{- if .Values.ports }}
+{{- range .Values.ports }}
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ include "istio-ingress.fullname" $ }}-{{ .name }}-vs
+  namespace: {{ $.Release.Namespace }}
+spec:
+  hosts:
+  - {{ .host | quote }}
+  gateways:
+  - {{ include "istio-ingress.fullname" $ }}
+  http:
+  - route:
+    - destination:
+        host: {{ .service.name }}
+        port:
+          number: {{ .service.port }}
+---
+{{- end }}
+{{- else }}
 apiVersion: networking.istio.io/v1beta1
 kind: VirtualService
 metadata:
@@ -14,3 +35,4 @@ spec:
         host: {{ .Values.mcpService.name }}
         port:
           number: {{ .Values.mcpService.port }}
+{{- end }}

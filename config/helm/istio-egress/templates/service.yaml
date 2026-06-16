@@ -10,7 +10,16 @@ spec:
   selector:
     istio: {{ .Values.gateway.label }}
   ports:
+  {{- if .Values.ports }}
+  {{- range .Values.ports }}
+  - name: {{ .name }}
+    port: {{ .port }}
+    targetPort: {{ .targetPort }}
+    protocol: TCP
+  {{- end }}
+  {{- else }}
   - name: http-mcp
     port: {{ .Values.mcpPort }}
     targetPort: {{ .Values.mcpPort }}
     protocol: TCP
+  {{- end }}
