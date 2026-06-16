@@ -29,6 +29,9 @@ import (
 	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
 // AgentEntryReconciler реализует reconciler для CRD AgentEntry.
@@ -42,6 +45,19 @@ type AgentEntryReconciler struct {
 // NewAgentEntryReconciler создаёт новый AgentEntryReconciler.
 func NewAgentEntryReconciler(c client.Client, log zerolog.Logger, repo agententry.Repository, searchSvc *search.Service) *AgentEntryReconciler {
 	return &AgentEntryReconciler{Client: c, Log: log, Repo: repo, Search: searchSvc}
+}
+
+var (
+	agentsTotal = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "registry_agents_total",
+			Help: "Total number of active agent cards stored in the registry memory cache",
+		},
+	)
+)
+
+func init() {
+	metrics.Registry.MustRegister(agentsTotal)
 }
 
 // +kubebuilder:rbac:groups=ai.synapse.sber,resources=agententries,verbs=get;list;watch;create;update;patch;delete
@@ -72,6 +88,10 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 
 			log.Info().Msg("объект удалён из репозитория")
 
+			if entries, err := r.Repo.List(ctx); err == nil {
+				agentsTotal.Set(float64(len(entries)))
+			}
+
 			return ctrl.Result{}, nil
 		}
 
@@ -92,6 +112,9 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		r.Search.DeleteAgent(obj.Spec.AgentId)
 
 		log.Info().Msg("объект удалён из репозитория")
+		if entries, err := r.Repo.List(ctx); err == nil {
+			agentsTotal.Set(float64(len(entries)))
+		}
 		return ctrl.Result{}, nil
 	}
 
@@ -128,6 +151,10 @@ func (r *AgentEntryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 
 	log.Info().Str("phase", string(obj.Status.Phase)).Msg("реконсиляция завершена")
+
+	if entries, err := r.Repo.List(ctx); err == nil {
+		agentsTotal.Set(float64(len(entries)))
+	}
 
 	return ctrl.Result{}, nil
 }
