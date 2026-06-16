@@ -39,6 +39,7 @@ spec:
         - --config=/etc/runtime-agent-registry/config.yaml
         - --health-probe-bind-address={{ .Values.healthProbeAddr }}
         - --metrics-bind-address={{ .Values.metricsAddr }}
+        - --metrics-secure=false
         {{- if .Values.leaderElect }}
         - --leader-elect
         {{- end }}
