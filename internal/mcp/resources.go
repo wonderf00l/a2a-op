@@ -253,7 +253,13 @@ func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolReque
 		return nil, fmt.Errorf("parsing request JSON: %w", err)
 	}
 
-	s.logger.Info().Str("handler", "tools/v1_agents_search").Str("cn", cn).Msg("поиск агентов")
+	s.logger.Info().
+		Str("handler", "tools/v1_agents_search").
+		Str("cn", cn).
+		Str("text", searchReq.Text).
+		Strs("skills", searchReq.Skills).
+		Strs("tags", searchReq.Tags).
+		Msg("поиск агентов")
 
 	searchResp, err := s.searchService.Search(ctx, searchReq)
 	if err != nil {
