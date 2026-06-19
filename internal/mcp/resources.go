@@ -52,7 +52,7 @@ func (s *Server) handleReadResource(ctx context.Context, req mcp.ReadResourceReq
 		return nil, fmt.Errorf("extracting client CN from header %s: %w", rawCN, err)
 	}
 
-	s.logger.Debug().Str("handler", "resources/read").Str("cn", cn).Str("uri", req.Params.URI).Msg("запрос карточки агента")
+	s.logger.Info().Str("handler", "resources/read").Str("cn", cn).Str("uri", req.Params.URI).Msg("запрос карточки агента")
 
 	key, err := parseAgentURI(req.Params.URI)
 	if err != nil {
@@ -95,7 +95,7 @@ func (s *Server) handleListResources(
 		return
 	}
 
-	s.logger.Debug().Str("handler", "resources/list").Str("cn", cn).Msg("запрос списка AgentEntry")
+	s.logger.Info().Str("handler", "resources/list").Str("cn", cn).Msg("запрос списка AgentEntry")
 
 	entries, err := s.agentsReader.List(ctx)
 	if err != nil {
@@ -147,7 +147,7 @@ func (s *Server) handleReadAgentBySkill(ctx context.Context, req mcp.ReadResourc
 		return nil, err
 	}
 
-	s.logger.Debug().Str("handler", "resources/read-by-skill").Str("cn", cn).Str("skill", skill).Msg("поиск агента по навыку")
+	s.logger.Info().Str("handler", "resources/read-by-skill").Str("cn", cn).Str("skill", skill).Msg("поиск агента по навыку")
 
 	entries, err := s.agentsReader.GetBySkill(ctx, skill)
 	if err != nil {
@@ -220,7 +220,7 @@ func (s *Server) handleV1AgentsTerms(ctx context.Context, req mcp.CallToolReques
 	q := mcp.ParseString(req, "q", "")
 	limit := mcp.ParseInt(req, "limit", 0)
 
-	s.logger.Debug().Str("handler", "tools/v1_agents_terms").Str("q", q).Int("limit", limit).Msg("запрос автодополнения")
+	s.logger.Info().Str("handler", "tools/v1_agents_terms").Str("q", q).Int("limit", limit).Msg("запрос автодополнения")
 
 	resp, err := s.searchService.Terms(ctx, search.TermsRequest{Q: q, Limit: limit})
 	if err != nil {
@@ -253,7 +253,7 @@ func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolReque
 		return nil, fmt.Errorf("parsing request JSON: %w", err)
 	}
 
-	s.logger.Debug().Str("handler", "tools/v1_agents_search").Str("cn", cn).Msg("поиск агентов")
+	s.logger.Info().Str("handler", "tools/v1_agents_search").Str("cn", cn).Msg("поиск агентов")
 
 	searchResp, err := s.searchService.Search(ctx, searchReq)
 	if err != nil {
