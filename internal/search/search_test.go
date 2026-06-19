@@ -235,7 +235,7 @@ func TestConcurrentAccess(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < iters; j++ {
-				svc.Terms(context.Background(), TermsRequest{Q: "skill"})   //nolint:errcheck
+				svc.Terms(context.Background(), TermsRequest{Q: "skill"})                         //nolint:errcheck
 				svc.Search(context.Background(), AgentSearchRequest{Skills: []string{"skill_x"}}) //nolint:errcheck
 			}
 		}()

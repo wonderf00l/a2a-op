@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/stretchr/testify/require"
 	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -173,7 +173,7 @@ func TestHandleReadAgentBySkill(t *testing.T) {
 			name:       "malformed URI — missing skill",
 			setupCache: func(_ *agententry.MemoryCache) {},
 			setupMock:  func(_ *accessmocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {},
-			skill:      "",    // will produce agent-by-skill:// which is invalid
+			skill:      "", // will produce agent-by-skill:// which is invalid
 			cn:         clientCN,
 			wantErr:    true,
 		},

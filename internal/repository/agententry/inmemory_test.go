@@ -304,8 +304,8 @@ func TestMemoryCacheGetBySkill(t *testing.T) {
 			wantNames: []string{"foo", "bar"},
 		},
 		{
-			name: "skill не найден — пустой кеш",
-			setup: func(c *MemoryCache) {},
+			name:      "skill не найден — пустой кеш",
+			setup:     func(c *MemoryCache) {},
 			skill:     "skill-z",
 			wantEmpty: true,
 		},

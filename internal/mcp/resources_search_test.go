@@ -204,7 +204,7 @@ func TestHandleV1AgentsSearch(t *testing.T) {
 
 		searchReqJSON, _ := json.Marshal(search.AgentSearchRequest{Skills: []string{"translate"}})
 		req := buildToolRequest("", map[string]any{"request": string(searchReqJSON)}) // empty CN
-		req.Header = http.Header{} // no CN header at all
+		req.Header = http.Header{}                                                    // no CN header at all
 
 		_, err := srv.handleV1AgentsSearch(ctx, req)
 		require.Error(t, err)
