@@ -15,7 +15,13 @@ spec:
       name: {{ .name }}
       protocol: HTTP
     hosts:
+    {{- if .hosts }}
+    {{- range .hosts }}
+    - {{ . | quote }}
+    {{- end }}
+    {{- else }}
     - {{ .host | quote }}
+    {{- end }}
   {{- end }}
   {{- else }}
   - port:

@@ -261,6 +261,12 @@ func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolReque
 		Strs("tags", searchReq.Tags).
 		Msg("поиск агентов")
 
+	originalLimit := searchReq.Limit
+	if originalLimit <= 0 {
+		originalLimit = 3
+	}
+	searchReq.Limit = 20
+
 	searchResp, err := s.searchService.Search(ctx, searchReq)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("search error: %v", err)), nil
@@ -278,6 +284,9 @@ func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolReque
 			continue
 		}
 		filtered = append(filtered, item)
+		if len(filtered) >= originalLimit {
+			break
+		}
 	}
 
 	result, err := mcp.NewToolResultJSON(search.AgentSearchResponse{Items: filtered})

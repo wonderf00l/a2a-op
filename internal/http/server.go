@@ -192,6 +192,12 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 
 	s.logger.Debug().Str("handler", "POST /v1/agents/search").Str("cn", cn).Msg("поиск агентов")
 
+	originalLimit := req.Limit
+	if originalLimit <= 0 {
+		originalLimit = 3
+	}
+	req.Limit = 20
+
 	resp, err := s.searchService.Search(r.Context(), req)
 	if err != nil {
 		s.logger.Warn().Err(err).Msg("handleSearch: ошибка Search")
@@ -222,6 +228,9 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 
 		filtered = append(filtered, item)
 		allowedNames = append(allowedNames, item.AgentID)
+		if len(filtered) >= originalLimit {
+			break
+		}
 	}
 	s.logger.Info().
 		Str("op", "registry.access.decision").
