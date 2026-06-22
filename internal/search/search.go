@@ -287,12 +287,14 @@ func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSear
 
 		// Text score
 		textScore := 0
+		nameStemmed := stemText(rec.Name)
+		descStemmed := stemText(rec.Description)
 		for _, token := range tokens {
-			if strings.Contains(normalize(rec.Name), token) {
+			if strings.Contains(nameStemmed, token) {
 				textScore += 15
 				matched = append(matched, "name contains: "+token)
 			}
-			if strings.Contains(normalize(rec.Description), token) {
+			if strings.Contains(descStemmed, token) {
 				textScore += 8
 				matched = append(matched, "description contains: "+token)
 			}
@@ -356,13 +358,13 @@ func tokenize(text string) []string {
 			current = append(current, r)
 		} else {
 			if len(current) >= 3 {
-				tokens = append(tokens, string(current))
+				tokens = append(tokens, stemRussian(string(current)))
 			}
 			current = nil
 		}
 	}
 	if len(current) >= 3 {
-		tokens = append(tokens, string(current))
+		tokens = append(tokens, stemRussian(string(current)))
 	}
 
 	return dedupe(tokens)
@@ -413,4 +415,95 @@ func sortByCountDesc(m map[string]int, limit int) []string {
 		result = append(result, pairs[i].key)
 	}
 	return result
+}
+
+// stemText applies stemRussian to each token in the text and joins them with spaces.
+// Used to normalize agent name/description fields before substring matching.
+func stemText(text string) string {
+	text = normalize(text)
+	var parts []string
+	var current []rune
+	for _, r := range text {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			current = append(current, r)
+		} else {
+			if len(current) >= 1 {
+				parts = append(parts, stemRussian(string(current)))
+			}
+			current = nil
+		}
+	}
+	if len(current) >= 1 {
+		parts = append(parts, stemRussian(string(current)))
+	}
+	return strings.Join(parts, " ")
+}
+
+// stemRussian applies a simplified Russian Porter-like stemmer to a single word.
+// It strips reflexive particles, then noun/adjective/verb endings, then derivational suffixes.
+// Not linguistically perfect, but normalizes common inflections enough for substring matching:
+// "недвижимость" → "недвижим", "недвижимости" → "недвижим", "оценка" → "оценк", "оценку" → "оценк".
+func stemRussian(word string) string {
+	w := []rune(normalize(word))
+	if len(w) < 4 {
+		return string(w)
+	}
+
+	// Step 1: strip reflexive suffixes ("ся" or "сь")
+	if suffixEnds(w, "ся") || suffixEnds(w, "сь") {
+		w = w[:len(w)-2]
+		if len(w) < 4 {
+			return string(w)
+		}
+	}
+
+	// Step 2: strip noun/adjective/verb endings (longest first)
+	endings := []string{
+		// plural
+		"ями", "ами", "иями", "ев", "ов", "ие", "ье", "иями",
+		// genitive singular
+		"ого", "его", "ому", "ему", "ыми", "ими",
+		// prepositional
+		"ах", "ях", "ам", "ям",
+		// adjective short
+		"ий", "ый", "ой", "ая", "яя", "ое", "ее",
+		// verb
+		"ить", "еть", "ать", "ять", "уть", "ют", "ишь", "ешь", "ает", "яет",
+		// noun endings
+		"ие", "ье", "и", "ы", "е", "о", "а", "я", "у", "ю", "ь",
+	}
+	for _, suf := range endings {
+		if suffixEnds(w, suf) && len(w)-len([]rune(suf)) >= 3 {
+			w = w[:len(w)-len([]rune(suf))]
+			break
+		}
+	}
+
+	// Step 3: strip derivational suffixes (longest match first)
+	derivational := []string{
+		"ственн", "ствен", "оват", "овит", "ователь", "ованн", "ован", "ость", "ост", "ест",
+		"ествен", "ественн",
+	}
+	for _, suf := range derivational {
+		if suffixEnds(w, suf) && len(w)-len([]rune(suf)) >= 3 {
+			w = w[:len(w)-len([]rune(suf))]
+			break
+		}
+	}
+
+	return string(w)
+}
+
+// suffixEnds checks if the rune slice ends with the given suffix string.
+func suffixEnds(w []rune, suf string) bool {
+	sr := []rune(suf)
+	if len(w) < len(sr) {
+		return false
+	}
+	for i := 0; i < len(sr); i++ {
+		if w[len(w)-len(sr)+i] != sr[i] {
+			return false
+		}
+	}
+	return true
 }

@@ -63,8 +63,37 @@ func TestSearchService(t *testing.T) {
 
 func TestTokenizeCyrillic(t *testing.T) {
 	tokens := tokenize("Кредитный скоринг: оценка риска заемщика!")
-	expected := []string{"кредитный", "скоринг", "оценка", "риска", "заемщика"}
+	expected := []string{"кредитн", "скоринг", "оценк", "риск", "заемщик"}
 	assert.Equal(t, expected, tokens)
+}
+
+func TestStemRussian(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{"недвижимость", "недвижим"},
+		{"недвижимости", "недвижим"},
+		{"недвижимостью", "недвижим"},
+		{"оценка", "оценк"},
+		{"оценку", "оценк"},
+		{"оценки", "оценк"},
+		{"кредитный", "кредитн"},
+		{"кредитного", "кредитн"},
+		{"кредитному", "кредитн"},
+		{"скоринг", "скоринг"},
+		{"скоринга", "скоринг"},
+		{"риск", "риск"},
+		{"риска", "риск"},
+		{"риску", "риск"},
+		{"заемщик", "заемщик"},
+		{"заемщика", "заемщик"},
+		{"заемщику", "заемщик"},
+	}
+	for _, tc := range tests {
+		got := stemRussian(tc.input)
+		assert.Equal(t, tc.expected, got, "stemRussian(%q)", tc.input)
+	}
 }
 
 func TestSearchWithoutSkills(t *testing.T) {
