@@ -199,19 +199,25 @@ func registerResources(srv *Server, mcpServer *mcpserver.MCPServer) {
 
 	mcpServer.AddTool(
 		mcp.NewTool("v1_agents_terms",
-			mcp.WithDescription("Lookup existing skills and tags from registered agent cards"),
+			mcp.WithDescription("Optional helper for discovering existing skill IDs and tags. Use it when v1_agents_search returns zero results, low confidence, or ambiguous candidates; it is not required before search."),
 			mcp.WithString("q", mcp.Description("Lexical search query (case-insensitive)")),
 			mcp.WithNumber("limit", mcp.Description("Max values per group (default 10, max 50)")),
 		),
 		srv.handleV1AgentsTerms,
 	)
 
-	mcpServer.AddTool(
-		mcp.NewTool("v1_agents_search",
-			mcp.WithDescription("Search agents by text, skills and tags"),
-			mcp.WithString("request", mcp.Required(), mcp.Description("AgentSearchRequest JSON")),
-		),
-		srv.handleV1AgentsSearch,
+	mcpServer.AddTool(v1AgentsSearchTool(), srv.handleV1AgentsSearch)
+}
+
+func v1AgentsSearchTool() mcp.Tool {
+	return mcp.NewTool("v1_agents_search",
+		mcp.WithDescription("Search agents by text, skills and tags. At least one of text, skills, or tags is required. Text searches across agent name, description, tags, skill IDs, skill names, skill descriptions, and skill tags. Returns ranked agent+capability candidates with confidence, matched tokens, and missing tokens. Use low confidence or zero results as a retry signal."),
+		mcp.WithString("text", mcp.Description("Natural-language task description or business terms, for example: проверка дохода НДФЛ")),
+		mcp.WithArray("skills", mcp.WithStringItems(), mcp.Description("Known skill IDs for exact ranking boost; optional and not a hard filter")),
+		mcp.WithArray("tags", mcp.WithStringItems(), mcp.Description("Known tags for ranking boost; optional")),
+		mcp.WithNumber("limit", mcp.Description("Max results to return; default 3, max 20")),
+		mcp.WithNumber("minScore", mcp.Description("Minimum normalized relevance 0.0-1.0; default 0.2")),
+		mcp.WithBoolean("explain", mcp.Description("Include field-level matchedFields diagnostics; default false")),
 	)
 }
 
@@ -243,14 +249,25 @@ func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolReque
 		return nil, fmt.Errorf("extracting client CN: %w", err)
 	}
 
-	requestJSON, err := req.RequireString("request")
-	if err != nil {
-		return nil, fmt.Errorf("missing required argument 'request': %w", err)
+	var searchReq search.AgentSearchRequest
+	args, ok := req.Params.Arguments.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("invalid arguments type")
 	}
 
-	var searchReq search.AgentSearchRequest
-	if err := json.Unmarshal([]byte(requestJSON), &searchReq); err != nil {
-		return nil, fmt.Errorf("parsing request JSON: %w", err)
+	if rawRequest, ok := args["request"].(string); ok && strings.TrimSpace(rawRequest) != "" {
+		if err := json.Unmarshal([]byte(rawRequest), &searchReq); err != nil {
+			return nil, fmt.Errorf("parsing request JSON: %w", err)
+		}
+	} else {
+		searchReq = search.AgentSearchRequest{
+			Text:     mcp.ParseString(req, "text", ""),
+			Skills:   parseStringSliceArg(args["skills"]),
+			Tags:     parseStringSliceArg(args["tags"]),
+			Limit:    int(mcp.ParseFloat64(req, "limit", 0)),
+			MinScore: mcp.ParseFloat64(req, "minScore", 0),
+			Explain:  mcp.ParseBoolean(req, "explain", false),
+		}
 	}
 
 	s.logger.Info().
@@ -269,6 +286,10 @@ func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolReque
 
 	searchResp, err := s.searchService.Search(ctx, searchReq)
 	if err != nil {
+		var invalid search.InvalidQueryError
+		if errors.As(err, &invalid) {
+			return mcp.NewToolResultError(invalid.Code + ": " + invalid.Message), nil
+		}
 		return mcp.NewToolResultError(fmt.Sprintf("search error: %v", err)), nil
 	}
 
@@ -289,10 +310,25 @@ func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolReque
 		}
 	}
 
-	result, err := mcp.NewToolResultJSON(search.AgentSearchResponse{Items: filtered})
+	searchResp.Items = filtered
+	result, err := mcp.NewToolResultJSON(searchResp)
 	if err != nil {
 		return nil, fmt.Errorf("marshal search response: %w", err)
 	}
 
 	return result, nil
+}
+
+func parseStringSliceArg(value any) []string {
+	raw, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }

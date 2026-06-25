@@ -192,6 +192,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 
 	s.logger.Debug().Str("handler", "POST /v1/agents/search").Str("cn", cn).Msg("поиск агентов")
 
+	// Over-fetch intentionally: hidden candidates should not consume the user's requested limit before ACL filtering.
 	originalLimit := req.Limit
 	if originalLimit <= 0 {
 		originalLimit = 3
@@ -200,6 +201,16 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := s.searchService.Search(r.Context(), req)
 	if err != nil {
+		var invalid search.InvalidQueryError
+		if errors.As(err, &invalid) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"code":    invalid.Code,
+				"message": invalid.Message,
+			})
+			return
+		}
 		s.logger.Warn().Err(err).Msg("handleSearch: ошибка Search")
 		writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
 
@@ -242,8 +253,9 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Strs("denied", deniedNames).
 		Msg("v1_agents_search решение по доступу")
 
+	resp.Items = filtered
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(search.AgentSearchResponse{Items: filtered})
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // handleList обрабатывает GET /v1/agents — список всех живых AgentCard,

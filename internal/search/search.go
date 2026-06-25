@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
@@ -338,6 +339,13 @@ func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSear
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	var items []AgentSearchItem
+	start := time.Now()
+	fuzzyUsed := false
+	defer func() {
+		observeSearch(start, items, fuzzyUsed, len(s.config.ShortTokenWhitelist))
+	}()
+
 	req.applyDefaults()
 	queryTokens, truncated, err := validateSearchQuery(req, s.config)
 	if err != nil {
@@ -358,13 +366,22 @@ func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSear
 		return betterCandidate(scored[i], scored[j])
 	})
 	if shouldRunFuzzy(scored) {
+		fuzzyUsed = true
 		scored = mergeCandidates(scored, fuzzyCandidates(s.agents, queryTokens, req))
 		sort.Slice(scored, func(i, j int) bool { return betterCandidate(scored[i], scored[j]) })
 	}
+	// Re-apply minScore filter after fuzzy merge
+	filtered := scored[:0]
+	for _, c := range scored {
+		if c.normalizedScore >= req.MinScore {
+			filtered = append(filtered, c)
+		}
+	}
+	scored = filtered
 	if len(scored) > req.Limit {
 		scored = scored[:req.Limit]
 	}
-	items := make([]AgentSearchItem, 0, len(scored))
+	items = make([]AgentSearchItem, 0, len(scored))
 	for _, c := range scored {
 		items = append(items, c.item)
 	}

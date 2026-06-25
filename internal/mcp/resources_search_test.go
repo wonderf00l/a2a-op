@@ -32,6 +32,34 @@ func makeSearchEntry(agentID, name, card string) v1alpha2.AgentEntry {
 	}
 }
 
+// makeEntry создаёт AgentEntry с именем, описанием и JSON карточкой.
+func makeEntry(agentID, name, description, card string) v1alpha2.AgentEntry {
+	return v1alpha2.AgentEntry{
+		ObjectMeta: metav1.ObjectMeta{Name: agentID},
+		Spec: v1alpha2.AgentEntrySpec{
+			Name:         name,
+			Description:  description,
+			AgentId:      agentID,
+			AgentVersion: "1.0",
+			Protocol:     "A2A",
+			AgentCard:    card,
+		},
+	}
+}
+
+func makeAllowRule(agentID, cn string) v1alpha2.AgentEntryAccessRuleSlice {
+	return v1alpha2.AgentEntryAccessRuleSlice{
+		Spec: v1alpha2.AgentEntryAccessRuleSliceSpec{
+			Rules: []v1alpha2.AccessRule{
+				{
+					AgentEntry: v1alpha2.AccessRuleAgentEntry{AgentId: agentID},
+					AccessList: []string{cn},
+				},
+			},
+		},
+	}
+}
+
 // newSearchTestServer создаёт Server с заданным searchService и mock accessrule.
 func newSearchTestServer(
 	t *testing.T,
@@ -236,10 +264,91 @@ func TestHandleV1AgentsSearchMissingRequestArg(t *testing.T) {
 	cache := agententry.NewMemoryCache()
 	srv := newSearchTestServer(t, svc, cache, mockRules)
 
-	// No "request" argument
+	// No "request" argument and no structured args
 	req := buildToolRequest("CI11111111", map[string]any{})
 
-	_, err := srv.handleV1AgentsSearch(ctx, req)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "missing required argument 'request'")
+	result, err := srv.handleV1AgentsSearch(ctx, req)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.True(t, result.IsError)
+	require.Len(t, result.Content, 1)
+	text, ok := result.Content[0].(mcp.TextContent)
+	require.True(t, ok)
+	require.Contains(t, text.Text, "INVALID_QUERY")
+}
+
+func TestV1AgentsSearchToolSchemaIsStructured(t *testing.T) {
+	tool := v1AgentsSearchTool()
+	require.Equal(t, "v1_agents_search", tool.Name)
+	require.Contains(t, tool.Description, "confidence")
+	require.Contains(t, tool.Description, "matched tokens")
+
+	props := tool.InputSchema.Properties
+	require.Contains(t, props, "text")
+	require.Contains(t, props, "skills")
+	require.Contains(t, props, "tags")
+	require.Contains(t, props, "limit")
+	require.Contains(t, props, "minScore")
+	require.Contains(t, props, "explain")
+	require.NotContains(t, props, "request")
+	require.NotContains(t, tool.InputSchema.Required, "text")
+}
+
+func TestHandleV1AgentsSearchInvalidQuery(t *testing.T) {
+	ctx := context.Background()
+	svc := search.NewService()
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	cache := agententry.NewMemoryCache()
+	srv := newSearchTestServer(t, svc, cache, mockRules)
+
+	searchReqJSON, _ := json.Marshal(search.AgentSearchRequest{Text: "и с для по and the"})
+	req := buildToolRequest("CI11111111", map[string]any{"request": string(searchReqJSON)})
+
+	result, err := srv.handleV1AgentsSearch(ctx, req)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.True(t, result.IsError)
+	require.Len(t, result.Content, 1)
+	text, ok := result.Content[0].(mcp.TextContent)
+	require.True(t, ok)
+	require.Contains(t, text.Text, "INVALID_QUERY")
+}
+
+func TestHandleV1AgentsSearchStructuredArgs(t *testing.T) {
+	ctx := context.Background()
+	svc := search.NewService()
+	svc.UpsertAgent(makeEntry(
+		"agent-income-verification",
+		"Income Verification Agent",
+		"Проверка дохода клиента",
+		`{"skills":[{"id":"income_verification","description":"Проверка дохода по НДФЛ","tags":["income","documents"]}]}`,
+	))
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
+		makeAllowRule("agent-income-verification", "CI11111111"),
+	}, nil).AnyTimes()
+	cache := agententry.NewMemoryCache()
+	srv := newSearchTestServer(t, svc, cache, mockRules)
+
+	req := buildToolRequest("CI11111111", map[string]any{
+		"skills":   []any{"income_verification"},
+		"limit":    float64(3),
+		"minScore": float64(0.2),
+		"explain":  false,
+	})
+
+	result, err := srv.handleV1AgentsSearch(ctx, req)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.False(t, result.IsError)
+
+	var resp search.AgentSearchResponse
+	require.Len(t, result.Content, 1)
+	text, ok := result.Content[0].(mcp.TextContent)
+	require.True(t, ok)
+	require.NoError(t, json.Unmarshal([]byte(text.Text), &resp))
+	require.NotEmpty(t, resp.Items)
+	require.Equal(t, "agent-income-verification", resp.Items[0].AgentID)
 }

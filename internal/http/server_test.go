@@ -539,3 +539,112 @@ func TestHandleGet_RejectsTrailingSegments(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, w.Code)
 	require.Equal(t, "INVALID_NAME", errorCode(t, w.Body))
 }
+
+func TestHandleSearch_MinScoreReturnsEmptyItems(t *testing.T) {
+	const clientCN = "CI11111111"
+	svc := search.NewService()
+	svc.UpsertAgent(makeAgentEntry("agent-doc", "Docs", "document_check"))
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
+		makeAllowRule("agent-doc", clientCN),
+	}, nil).AnyTimes()
+	srv := newTestServer(t, svc, mockRules)
+
+	body, _ := json.Marshal(search.AgentSearchRequest{Text: "document", MinScore: 0.95})
+	req := httptest.NewRequest(http.MethodPost, "/v1/agents/search", bytes.NewReader(body))
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleSearch(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var resp search.AgentSearchResponse
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
+	require.Empty(t, resp.Items)
+}
+
+func TestHandleSearch_InvalidQueryReturnsBadRequest(t *testing.T) {
+	const clientCN = "CI11111111"
+	svc := search.NewService()
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	srv := newTestServer(t, svc, mockRules)
+
+	body, _ := json.Marshal(search.AgentSearchRequest{Text: "и с для по and the"})
+	req := httptest.NewRequest(http.MethodPost, "/v1/agents/search", bytes.NewReader(body))
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleSearch(w, req)
+
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	var errResp map[string]string
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&errResp))
+	require.Equal(t, "INVALID_QUERY", errResp["code"])
+	require.Contains(t, errResp["message"], "stop words")
+}
+
+func TestHandleSearch_OldClientCanDecodeSupersetResponse(t *testing.T) {
+	const clientCN = "CI11111111"
+	svc := search.NewService()
+	svc.UpsertAgent(makeAgentEntry("agent-kyc", "KYC Agent", "kyc_aml_check"))
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
+		makeAllowRule("agent-kyc", clientCN),
+	}, nil).AnyTimes()
+	srv := newTestServer(t, svc, mockRules)
+
+	body, _ := json.Marshal(search.AgentSearchRequest{Text: "kyc", Explain: true})
+	req := httptest.NewRequest(http.MethodPost, "/v1/agents/search", bytes.NewReader(body))
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleSearch(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	type oldItem struct {
+		AgentID     string   `json:"agentId"`
+		Name        string   `json:"name"`
+		Description string   `json:"description"`
+		Endpoint    string   `json:"endpoint"`
+		Score       int      `json:"score"`
+		Skill       string   `json:"skill"`
+		Matched     []string `json:"matched"`
+	}
+	type oldResponse struct {
+		Items []oldItem `json:"items"`
+	}
+	var decoded oldResponse
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&decoded))
+	require.Len(t, decoded.Items, 1)
+	require.Equal(t, "agent-kyc", decoded.Items[0].AgentID)
+	require.Equal(t, "kyc_aml_check", decoded.Items[0].Skill)
+}
+
+func TestHandleSearch_ExplainDoesNotLeakHiddenAgentDiagnostics(t *testing.T) {
+	const clientCN = "CI11111111"
+	svc := search.NewService()
+	svc.UpsertAgent(makeAgentEntry("agent-visible", "Visible Agent", "visible_check"))
+	svc.UpsertAgent(makeAgentEntry("agent-hidden", "Hidden Agent", "hidden_secret"))
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
+		makeAllowRule("agent-visible", clientCN),
+	}, nil).AnyTimes()
+	srv := newTestServer(t, svc, mockRules)
+
+	body, _ := json.Marshal(search.AgentSearchRequest{Text: "visible hidden_secret", Explain: true, Limit: 5})
+	req := httptest.NewRequest(http.MethodPost, "/v1/agents/search", bytes.NewReader(body))
+	req.Header.Set("x-agent-CN", "CN="+clientCN)
+	w := httptest.NewRecorder()
+	srv.handleSearch(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var resp search.AgentSearchResponse
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&resp))
+	require.Len(t, resp.Items, 1)
+	require.Equal(t, "agent-visible", resp.Items[0].AgentID)
+
+	encodedItems, _ := json.Marshal(resp.Items)
+	require.NotContains(t, string(encodedItems), "agent-hidden")
+	require.NotContains(t, string(encodedItems), "hidden_secret")
+}
