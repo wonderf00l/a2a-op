@@ -497,3 +497,25 @@ func TestSearchSkillMatchingModes(t *testing.T) {
 		})
 	}
 }
+
+func TestFuzzyFallbackRunsForLowConfidencePrimaryResults(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry(
+		"agent-scoring",
+		"Credit Scoring Agent",
+		"Кредитный скоринг заемщика",
+		`{"skills":[{"id":"credit_scoring","description":"Оценка кредитоспособности клиента","tags":["credit","risk"]}]}`,
+	))
+	svc.UpsertAgent(makeEntry(
+		"agent-doc",
+		"Document Agent",
+		"документ клиента",
+		`{"skills":[{"id":"document_check","tags":["documents"]}]}`,
+	))
+
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: "клиенский скоренг документ", Limit: 3})
+	require.NoError(t, err)
+	require.NotEmpty(t, resp.Items)
+	assert.Equal(t, "agent-scoring", resp.Items[0].AgentID)
+	assert.Contains(t, strings.Join(resp.Items[0].Matched, " "), "fuzzy:")
+}

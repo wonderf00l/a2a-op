@@ -1,0 +1,43 @@
+queries:
+  - id: exact_skill
+    text: "кредитный скоринг"
+    skills: ["credit_scoring"]
+    tags: ["credit"]
+    expectedAgent: agent-scoring
+    expectedCapability: credit_scoring
+  - id: text_only_russian_income
+    text: "проверка дохода клиента по НДФЛ"
+    expectedAgent: agent-income-verification
+    expectedCapability: income_verification
+  - id: text_only_english_income
+    text: "salary verification for mortgage borrower"
+    expectedAgent: agent-income-verification
+    expectedCapability: income_verification
+  - id: mixed_ru_en_compliance
+    text: "kyc aml проверка клиента"
+    expectedAgent: agent-compliance
+    expectedCapability: kyc_aml_check
+  - id: tags_only_risk
+    tags: ["risk", "credit"]
+    expectedAgent: agent-scoring
+    expectedCapability: credit_scoring
+  - id: document_query_2ndfl
+    text: "2НДФЛ справка доход"
+    expectedAgent: agent-income-verification
+    expectedCapability: income_verification
+  - id: abbreviation_only_short_tokens
+    text: "kyc aml pd ltv"
+    expectedAgents: [agent-compliance, agent-scoring]
+  - id: typo_fuzzy
+    text: "клиенский скоренг"
+    expectedAgent: agent-scoring
+    expectedCapability: credit_scoring
+  - id: low_confidence_document
+    text: "документ клиента"
+    expectedAgent: agent-document
+    expectedCapability: document_check
+    expectedConfidence: low
+  - id: two_candidate_ranking
+    text: "оценка недвижимости ипотека"
+    expectedAgent: agent-property-valuation
+    expectedCapability: property_valuation

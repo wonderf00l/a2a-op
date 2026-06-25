@@ -357,6 +357,10 @@ func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSear
 	sort.Slice(scored, func(i, j int) bool {
 		return betterCandidate(scored[i], scored[j])
 	})
+	if shouldRunFuzzy(scored) {
+		scored = mergeCandidates(scored, fuzzyCandidates(s.agents, queryTokens, req))
+		sort.Slice(scored, func(i, j int) bool { return betterCandidate(scored[i], scored[j]) })
+	}
 	if len(scored) > req.Limit {
 		scored = scored[:req.Limit]
 	}

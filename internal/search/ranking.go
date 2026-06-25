@@ -252,3 +252,20 @@ func capabilityID(capability *CapabilityRef) string {
 func itoaIndex(i int) string {
 	return strconv.Itoa(i)
 }
+
+func mergeCandidates(primary, fuzzy []candidateScore) []candidateScore {
+	byAgent := map[string]candidateScore{}
+	for _, c := range primary {
+		byAgent[c.item.AgentID] = c
+	}
+	for _, c := range fuzzy {
+		if existing, ok := byAgent[c.item.AgentID]; !ok || betterCandidate(c, existing) {
+			byAgent[c.item.AgentID] = c
+		}
+	}
+	out := make([]candidateScore, 0, len(byAgent))
+	for _, c := range byAgent {
+		out = append(out, c)
+	}
+	return out
+}
