@@ -9,16 +9,22 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 )
 
 type Config struct {
-	WatchNamespaces []string `yaml:"watchNamespaces" json:"watchNamespaces"`
-	MetricsAddr     string   `yaml:"metricsAddr" json:"metricsAddr"`
-	HealthAddr      string   `yaml:"healthAddr" json:"healthAddr"`
-	MCPAddr         string   `yaml:"mcpAddr" json:"mcpAddr"`
-	HTTPAddr        string   `yaml:"httpAddr" json:"httpAddr"`
+	WatchNamespaces []string     `yaml:"watchNamespaces" json:"watchNamespaces"`
+	MetricsAddr     string       `yaml:"metricsAddr" json:"metricsAddr"`
+	HealthAddr      string       `yaml:"healthAddr" json:"healthAddr"`
+	MCPAddr         string       `yaml:"mcpAddr" json:"mcpAddr"`
+	HTTPAddr        string       `yaml:"httpAddr" json:"httpAddr"`
 	// LogLevel задаёт уровень логирования: trace, debug, info, warn, error. По умолчанию info.
-	LogLevel string `yaml:"logLevel" json:"logLevel"`
+	LogLevel string       `yaml:"logLevel" json:"logLevel"`
+	Search   SearchConfig `yaml:"search" json:"search"`
+}
+
+type SearchConfig struct {
+	ShortTokenWhitelist []string `yaml:"shortTokenWhitelist" json:"shortTokenWhitelist"`
 }
 
 // Load читает конфигурацию из YAML или JSON файла.
@@ -64,5 +70,18 @@ func validate(cfg *Config) error {
 		return errors.New("mcpAddr не должен быть пустым")
 	}
 
+	if err := validateSearchConfig(cfg); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func validateSearchConfig(cfg *Config) error {
+	validator := search.DefaultConfig()
+	warnings := validator.AddShortTokens(cfg.Search.ShortTokenWhitelist)
+	if len(warnings) > 0 {
+		return fmt.Errorf("search.shortTokenWhitelist: %s", strings.Join(warnings, "; "))
+	}
 	return nil
 }

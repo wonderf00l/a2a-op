@@ -276,3 +276,34 @@ func TestConcurrentAccess(t *testing.T) {
 func itoa(i int) string {
 	return string(rune('0' + i%10))
 }
+
+func TestTokenizeKeepsWhitelistedShortTokens(t *testing.T) {
+	cfg := DefaultConfig()
+	tokens := tokenizeWithConfig("kyc aml pd ltv id go in", cfg)
+	assert.Contains(t, tokens, "kyc")
+	assert.Contains(t, tokens, "aml")
+	assert.Contains(t, tokens, "pd")
+	assert.Contains(t, tokens, "ltv")
+	assert.Contains(t, tokens, "id")
+	assert.NotContains(t, tokens, "go")
+	assert.NotContains(t, tokens, "in")
+}
+
+func TestValidateShortTokenConfig(t *testing.T) {
+	cfg := DefaultConfig()
+	warnings := cfg.AddShortTokens([]string{"PD", "ltv", "go", "in", "bad-token", "averyverylongtoken"})
+	assert.Contains(t, cfg.ShortTokenWhitelist, "pd")
+	assert.Contains(t, cfg.ShortTokenWhitelist, "ltv")
+	assert.NotContains(t, cfg.ShortTokenWhitelist, "go")
+	assert.NotContains(t, cfg.ShortTokenWhitelist, "in")
+	assert.NotContains(t, cfg.ShortTokenWhitelist, "bad-token")
+	assert.NotEmpty(t, warnings)
+}
+
+func TestSearchRequestDefaults(t *testing.T) {
+	req := AgentSearchRequest{Text: "kyc"}
+	req.applyDefaults()
+	assert.Equal(t, 3, req.Limit)
+	assert.Equal(t, 0.2, req.MinScore)
+	assert.False(t, req.Explain)
+}

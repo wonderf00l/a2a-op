@@ -29,10 +29,27 @@ type TermsResponse struct {
 
 // AgentSearchRequest — параметры полнотекстового/фасетного поиска агентов.
 type AgentSearchRequest struct {
-	Text   string   `json:"text,omitempty"`
-	Skills []string `json:"skills,omitempty"`
-	Tags   []string `json:"tags,omitempty"`
-	Limit  int      `json:"limit,omitempty"`
+	Text     string   `json:"text,omitempty"`
+	Skills   []string `json:"skills,omitempty"`
+	Tags     []string `json:"tags,omitempty"`
+	Limit    int      `json:"limit,omitempty"`
+	Explain  bool     `json:"explain,omitempty"`
+	MinScore float64  `json:"minScore,omitempty"`
+}
+
+func (r *AgentSearchRequest) applyDefaults() {
+	if r.Limit <= 0 {
+		r.Limit = 3
+	}
+	if r.Limit > 20 {
+		r.Limit = 20
+	}
+	if r.MinScore <= 0 {
+		r.MinScore = 0.2
+	}
+	if r.MinScore > 1 {
+		r.MinScore = 1
+	}
 }
 
 // AgentSearchResponse — результаты поиска агентов.
@@ -79,14 +96,20 @@ type Service struct {
 	agents map[string]AgentRecord
 	skills map[string]map[string]struct{} // normalized skill ID → множество agent ID
 	tags   map[string]map[string]struct{} // normalized tag → множество agent ID
+	config Config
 }
 
 // NewService создаёт новый экземпляр Service.
 func NewService() *Service {
+	return NewServiceWithConfig(DefaultConfig())
+}
+
+func NewServiceWithConfig(cfg Config) *Service {
 	return &Service{
 		agents: make(map[string]AgentRecord),
 		skills: make(map[string]map[string]struct{}),
 		tags:   make(map[string]map[string]struct{}),
+		config: cfg,
 	}
 }
 
@@ -242,7 +265,7 @@ func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSear
 		limit = 20
 	}
 
-	tokens := tokenize(req.Text)
+	tokens := tokenizeWithConfig(req.Text, s.config)
 
 	var results []AgentSearchItem
 
@@ -349,25 +372,7 @@ func normalize(s string) string {
 }
 
 func tokenize(text string) []string {
-	text = normalize(text)
-	var tokens []string
-	var current []rune
-
-	for _, r := range text {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			current = append(current, r)
-		} else {
-			if len(current) >= 3 {
-				tokens = append(tokens, stemRussian(string(current)))
-			}
-			current = nil
-		}
-	}
-	if len(current) >= 3 {
-		tokens = append(tokens, stemRussian(string(current)))
-	}
-
-	return dedupe(tokens)
+	return tokenizeWithConfig(text, DefaultConfig())
 }
 
 func buildEndpoint(t v1alpha2.AgentEntryTransport) string {

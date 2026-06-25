@@ -206,7 +206,12 @@ func main() {
 	}
 
 	agentRepo := agententry.NewMemoryCache()
-	searchSvc := search.NewService()
+	searchConfig := search.DefaultConfig()
+	warnings := searchConfig.AddShortTokens(cfg.Search.ShortTokenWhitelist)
+	for _, warning := range warnings {
+		setupLog.Info("ignored invalid search short token", "reason", warning)
+	}
+	searchSvc := search.NewServiceWithConfig(searchConfig)
 	if err := controller.NewAgentEntryReconciler(
 		mgr.GetClient(),
 		zl.With().Str("controller", "agententry").Logger(),

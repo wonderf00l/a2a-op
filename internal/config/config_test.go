@@ -46,6 +46,26 @@ func TestLoad(t *testing.T) {
 			content: "watchNamespaces: []\nmetricsAddr: :8080\nhealthAddr: :8081\nmcpAddr: :8090\n",
 			wantErr: "watchNamespaces не должен быть пустым",
 		},
+		{
+			name:    "valid yaml file with search short tokens",
+			path:    "config.yaml",
+			content: "watchNamespaces:\n  - agent-system\nmetricsAddr: :8080\nhealthAddr: :8081\nmcpAddr: :8090\nsearch:\n  shortTokenWhitelist:\n    - dsr\n    - ead\n",
+			want: &Config{
+				WatchNamespaces: []string{"agent-system"},
+				MetricsAddr:     ":8080",
+				HealthAddr:      ":8081",
+				MCPAddr:         ":8090",
+				Search: SearchConfig{
+					ShortTokenWhitelist: []string{"dsr", "ead"},
+				},
+			},
+		},
+		{
+			name:    "rejects noisy search short token",
+			path:    "config.yaml",
+			content: "watchNamespaces:\n  - agent-system\nmetricsAddr: :8080\nhealthAddr: :8081\nmcpAddr: :8090\nsearch:\n  shortTokenWhitelist:\n    - in\n",
+			wantErr: "search.shortTokenWhitelist",
+		},
 	}
 
 	for _, tt := range tests {
