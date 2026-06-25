@@ -216,7 +216,7 @@ func v1AgentsSearchTool() mcp.Tool {
 		mcp.WithArray("skills", mcp.WithStringItems(), mcp.Description("Known skill IDs for exact ranking boost; optional and not a hard filter")),
 		mcp.WithArray("tags", mcp.WithStringItems(), mcp.Description("Known tags for ranking boost; optional")),
 		mcp.WithNumber("limit", mcp.Description("Max results to return; default 3, max 20")),
-		mcp.WithNumber("minScore", mcp.Description("Minimum normalized relevance 0.0-1.0; default 0.2")),
+		mcp.WithNumber("minScore", mcp.Description("Minimum normalized relevance 0.0-1.0; default 0.1")),
 		mcp.WithBoolean("explain", mcp.Description("Include field-level matchedFields diagnostics; default false")),
 	)
 }

@@ -45,8 +45,8 @@ func (r *AgentSearchRequest) applyDefaults() {
 	if r.Limit > 20 {
 		r.Limit = 20
 	}
-	if r.MinScore <= 0 {
-		r.MinScore = 0.0
+	if r.MinScore == 0 {
+		r.MinScore = 0.1
 	}
 	if r.MinScore > 1 {
 		r.MinScore = 1
@@ -68,18 +68,17 @@ func (e InvalidQueryError) Error() string {
 }
 
 func validateSearchQuery(req AgentSearchRequest, cfg Config) ([]string, bool, error) {
+	// Check text length BEFORE tokenization to fail fast on excessively long input
+	if len([]rune(req.Text)) > maxSearchTextLength {
+		return nil, false, InvalidQueryError{Code: "INVALID_QUERY", Message: "text exceeds 500 characters"}
+	}
+
 	queryTokens := tokenizeWithConfig(req.Text, cfg)
 
 	truncated := false
 	if len(queryTokens) > maxSearchTokens {
 		queryTokens = queryTokens[:maxSearchTokens]
 		truncated = true
-	}
-
-	// Check text length AFTER tokenization to allow queries that tokenize to reasonable length
-	// even if raw text is long
-	if !truncated && len([]rune(req.Text)) > maxSearchTextLength {
-		return nil, false, InvalidQueryError{Code: "INVALID_QUERY", Message: "text exceeds 500 characters"}
 	}
 
 	meaningful := len(queryTokens) > 0
@@ -371,6 +370,7 @@ func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSear
 		sort.Slice(scored, func(i, j int) bool { return betterCandidate(scored[i], scored[j]) })
 	}
 	// Re-apply minScore filter after fuzzy merge
+	// Re-filter after fuzzy merge, reusing slice to avoid allocation
 	filtered := scored[:0]
 	for _, c := range scored {
 		if c.normalizedScore >= req.MinScore {

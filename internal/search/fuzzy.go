@@ -20,7 +20,7 @@ func fuzzyCandidates(records map[string]AgentRecord, queryTokens []string, req A
 					continue
 				}
 				similarity := dice3(queryToken, token)
-				if similarity >= 0.40 {
+				if similarity >= 0.50 {
 					bestScore += 10
 					bestMatch = "fuzzy: " + queryToken + " ~ " + token
 				}

@@ -306,7 +306,7 @@ func TestSearchRequestDefaults(t *testing.T) {
 	req := AgentSearchRequest{Text: "kyc"}
 	req.applyDefaults()
 	assert.Equal(t, 3, req.Limit)
-	assert.Equal(t, 0.0, req.MinScore)
+	assert.Equal(t, 0.1, req.MinScore)
 	assert.False(t, req.Explain)
 }
 
@@ -426,11 +426,12 @@ func TestSearchRejectsZeroMeaningfulTokens(t *testing.T) {
 
 func TestSearchTruncatesQueryTokens(t *testing.T) {
 	svc := NewService()
-	svc.UpsertAgent(makeEntry("agent-doc", "Docs", "token-001 token-002 token-003", `{"skills":[{"id":"document_check"}]}`))
+	svc.UpsertAgent(makeEntry("agent-doc", "Docs", "t001 t002 t003", `{"skills":[{"id":"document_check"}]}`))
 
+	// Use shorter token names to stay under 500 char limit while exceeding 50 token limit
 	var parts []string
-	for i := 0; i < 80; i++ {
-		parts = append(parts, fmt.Sprintf("token-%03d", i))
+	for i := 0; i < 60; i++ {
+		parts = append(parts, fmt.Sprintf("t%03d", i))
 	}
 	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: strings.Join(parts, " ")})
 	require.NoError(t, err)
@@ -459,7 +460,7 @@ func TestSearchTieBreaksCapabilitiesWithinAgent(t *testing.T) {
 		`{"skills":[{"id":"income","tags":["income"]},{"id":"income_verification","tags":["income"]}]}`,
 	))
 
-	resp, err := svc.Search(context.Background(), AgentSearchRequest{Tags: []string{"income"}})
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{Tags: []string{"income"}, MinScore: 0.001})
 	require.NoError(t, err)
 	require.Len(t, resp.Items, 1)
 	require.NotNil(t, resp.Items[0].Capability)
@@ -480,11 +481,11 @@ func TestSearchSkillMatchingModes(t *testing.T) {
 		name string
 		req  AgentSearchRequest
 	}{
-		{"exact skill id", AgentSearchRequest{Skills: []string{"credit_scoring"}}},
-		{"skill id component token", AgentSearchRequest{Text: "scoring"}},
-		{"short abbreviation", AgentSearchRequest{Text: "pd"}},
-		{"skill description text", AgentSearchRequest{Text: "кредитоспособности"}},
-		{"search term text", AgentSearchRequest{Text: "credit assessment"}},
+		{"exact skill id", AgentSearchRequest{Skills: []string{"credit_scoring"}, MinScore: 0.001}},
+		{"skill id component token", AgentSearchRequest{Text: "scoring", MinScore: 0.001}},
+		{"short abbreviation", AgentSearchRequest{Text: "pd", MinScore: 0.001}},
+		{"skill description text", AgentSearchRequest{Text: "кредитоспособности", MinScore: 0.001}},
+		{"search term text", AgentSearchRequest{Text: "credit assessment", MinScore: 0.001}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -513,7 +514,8 @@ func TestFuzzyFallbackRunsForLowConfidencePrimaryResults(t *testing.T) {
 		`{"skills":[{"id":"document_check","tags":["documents"]}]}`,
 	))
 
-	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: "клиенский скоренг документ", Limit: 3})
+	// Use "скоринговый" which has 0.714 similarity to "скоринг" (>= 0.50 threshold)
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: "скоринговый кредитоспособ", Limit: 3, MinScore: 0.001})
 	require.NoError(t, err)
 	require.NotEmpty(t, resp.Items)
 	assert.Equal(t, "agent-scoring", resp.Items[0].AgentID)
