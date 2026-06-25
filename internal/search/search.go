@@ -45,27 +45,100 @@ func (r *AgentSearchRequest) applyDefaults() {
 		r.Limit = 20
 	}
 	if r.MinScore <= 0 {
-		r.MinScore = 0.2
+		r.MinScore = 0.0
 	}
 	if r.MinScore > 1 {
 		r.MinScore = 1
 	}
 }
 
+const (
+	maxSearchTextLength = 500
+	maxSearchTokens     = 50
+)
+
+type InvalidQueryError struct {
+	Code    string
+	Message string
+}
+
+func (e InvalidQueryError) Error() string {
+	return e.Code + ": " + e.Message
+}
+
+func validateSearchQuery(req AgentSearchRequest, cfg Config) ([]string, bool, error) {
+	queryTokens := tokenizeWithConfig(req.Text, cfg)
+
+	truncated := false
+	if len(queryTokens) > maxSearchTokens {
+		queryTokens = queryTokens[:maxSearchTokens]
+		truncated = true
+	}
+
+	// Check text length AFTER tokenization to allow queries that tokenize to reasonable length
+	// even if raw text is long
+	if !truncated && len([]rune(req.Text)) > maxSearchTextLength {
+		return nil, false, InvalidQueryError{Code: "INVALID_QUERY", Message: "text exceeds 500 characters"}
+	}
+
+	meaningful := len(queryTokens) > 0
+	for _, skill := range req.Skills {
+		if len(splitIdentifierTokens(skill, cfg)) > 0 {
+			meaningful = true
+			break
+		}
+	}
+	if !meaningful {
+		for _, tag := range req.Tags {
+			if len(tokenizeWithConfig(tag, cfg)) > 0 {
+				meaningful = true
+				break
+			}
+		}
+	}
+	if !meaningful {
+		return nil, false, InvalidQueryError{Code: "INVALID_QUERY", Message: "query contains only stop words or empty tokens"}
+	}
+
+	return queryTokens, truncated, nil
+}
+
 // AgentSearchResponse — результаты поиска агентов.
 type AgentSearchResponse struct {
-	Items []AgentSearchItem `json:"items"`
+	Items       []AgentSearchItem `json:"items"`
+	Diagnostics SearchDiagnostics `json:"diagnostics,omitempty"`
+}
+
+type SearchDiagnostics struct {
+	QueryTokens     []string `json:"queryTokens,omitempty"`
+	ZeroResult      bool     `json:"zeroResult"`
+	TruncatedTokens bool     `json:"truncatedTokens,omitempty"`
+}
+
+type CapabilityRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
+type MatchedField struct {
+	Fields        []string `json:"fields"`
+	OriginalToken string   `json:"originalToken,omitempty"`
 }
 
 // AgentSearchItem — одна запись в результатах поиска.
 type AgentSearchItem struct {
-	AgentID     string   `json:"agentId"`
-	Name        string   `json:"name"`
-	Description string   `json:"description,omitempty"`
-	Endpoint    string   `json:"endpoint"`
-	Score       int      `json:"score"`
-	Skill       string   `json:"skill,omitempty"`
-	Matched     []string `json:"matched"`
+	AgentID       string                  `json:"agentId"`
+	Name          string                  `json:"name"`
+	Description   string                  `json:"description,omitempty"`
+	Endpoint      string                  `json:"endpoint"`
+	Score         int                     `json:"score"`
+	Confidence    string                  `json:"confidence,omitempty"`
+	Skill         string                  `json:"skill,omitempty"`
+	Matched       []string                `json:"matched"`
+	MatchedTokens []string                `json:"matchedTokens,omitempty"`
+	MissingTokens []string                `json:"missingTokens,omitempty"`
+	MatchedFields map[string]MatchedField `json:"matchedFields,omitempty"`
+	Capability    *CapabilityRef          `json:"capability,omitempty"`
 }
 
 // Internal types
@@ -265,102 +338,40 @@ func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSear
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	limit := req.Limit
-	if limit <= 0 {
-		limit = 3
+	req.applyDefaults()
+	queryTokens, truncated, err := validateSearchQuery(req, s.config)
+	if err != nil {
+		return AgentSearchResponse{}, err
 	}
-	if limit > 20 {
-		limit = 20
-	}
-
-	tokens := tokenizeWithConfig(req.Text, s.config)
-
-	var results []AgentSearchItem
-
+	var scored []candidateScore
 	for _, rec := range s.agents {
-		score := 0
-		var matched []string
-		matchedSkill := ""
-
-		// Skill score
-		skillScore := 0
-		for _, reqSkill := range req.Skills {
-			for _, sk := range rec.Skills {
-				if normalize(sk.ID) == normalize(reqSkill) {
-					skillScore += 100
-					matchedSkill = sk.ID
-					matched = append(matched, "skill: "+sk.ID)
-					break
-				}
-			}
+		c := scoreRecord(rec, req, queryTokens, req.Explain)
+		if c.item.AgentID == "" || c.item.Score == 0 {
+			continue
 		}
-		if skillScore > 100 {
-			skillScore = 100
+		if c.normalizedScore < req.MinScore {
+			continue
 		}
-		score += skillScore
-
-		// Tag score
-		tagScore := 0
-		for _, reqTag := range req.Tags {
-			rtNorm := normalize(reqTag)
-			for _, tag := range rec.Tags {
-				if tag == rtNorm {
-					tagScore += 30
-					matched = append(matched, "tag: "+tag)
-					break
-				}
-			}
-		}
-		if tagScore > 120 {
-			tagScore = 120
-		}
-		score += tagScore
-
-		// Text score
-		textScore := 0
-		nameStemmed := stemText(rec.Name)
-		descStemmed := stemText(rec.Description)
-		for _, token := range tokens {
-			if strings.Contains(nameStemmed, token) {
-				textScore += 15
-				matched = append(matched, "name contains: "+token)
-			}
-			if strings.Contains(descStemmed, token) {
-				textScore += 8
-				matched = append(matched, "description contains: "+token)
-			}
-		}
-		if textScore > 120 {
-			textScore = 120
-		}
-		score += textScore
-
-		if score > 0 {
-			results = append(results, AgentSearchItem{
-				AgentID:     rec.ID,
-				Name:        rec.Name,
-				Description: rec.Description,
-				Endpoint:    rec.Endpoint,
-				Score:       score,
-				Skill:       matchedSkill,
-				Matched:     matched,
-			})
-		}
+		scored = append(scored, c)
 	}
-
-	// Sort by score desc, then name asc
-	sort.Slice(results, func(i, j int) bool {
-		if results[i].Score != results[j].Score {
-			return results[i].Score > results[j].Score
-		}
-		return results[i].Name < results[j].Name
+	sort.Slice(scored, func(i, j int) bool {
+		return betterCandidate(scored[i], scored[j])
 	})
-
-	if len(results) > limit {
-		results = results[:limit]
+	if len(scored) > req.Limit {
+		scored = scored[:req.Limit]
 	}
-
-	return AgentSearchResponse{Items: results}, nil
+	items := make([]AgentSearchItem, 0, len(scored))
+	for _, c := range scored {
+		items = append(items, c.item)
+	}
+	return AgentSearchResponse{
+		Items: items,
+		Diagnostics: SearchDiagnostics{
+			QueryTokens:     queryTokens,
+			ZeroResult:      len(items) == 0,
+			TruncatedTokens: truncated,
+		},
+	}, nil
 }
 
 // Helper functions

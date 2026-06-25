@@ -2,6 +2,8 @@ package search
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
@@ -304,7 +306,7 @@ func TestSearchRequestDefaults(t *testing.T) {
 	req := AgentSearchRequest{Text: "kyc"}
 	req.applyDefaults()
 	assert.Equal(t, 3, req.Limit)
-	assert.Equal(t, 0.2, req.MinScore)
+	assert.Equal(t, 0.0, req.MinScore)
 	assert.False(t, req.Explain)
 }
 
@@ -355,4 +357,143 @@ func TestParseCardExtendedSkillMetadata(t *testing.T) {
 	assert.Equal(t, []string{"tax calculation"}, skills[0].NegativeSearchTerms)
 	assert.Equal(t, 100, skills[0].Priority)
 	assert.False(t, skills[0].Deprecated)
+}
+
+func TestSearchTextOnlyFindsSkillDescription(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry(
+		"agent-income-verification",
+		"Income Agent",
+		"Проверка дохода клиента",
+		`{"skills":[{"id":"income_verification","name":"Income verification","description":"Проверка дохода по НДФЛ","tags":["income","documents"]}]}`,
+	))
+
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{
+		Text:    "проверка дохода клиента по НДФЛ",
+		Limit:   3,
+		Explain: true,
+	})
+	require.NoError(t, err)
+	require.Len(t, resp.Items, 1)
+	assert.Equal(t, "agent-income-verification", resp.Items[0].AgentID)
+	assert.Equal(t, "income_verification", resp.Items[0].Skill)
+	require.NotNil(t, resp.Items[0].Capability)
+	assert.Equal(t, "income_verification", resp.Items[0].Capability.ID)
+	assert.NotEmpty(t, resp.Items[0].MatchedTokens)
+	assert.NotEmpty(t, resp.Items[0].MatchedFields)
+	assert.Equal(t, "НДФЛ", resp.Items[0].MatchedFields["ндфл"].OriginalToken)
+}
+
+func TestSearchMinScoreFiltersWithoutBadRequest(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry("agent-doc", "Docs", "документ клиента", `{"skills":[{"id":"document_check"}]}`))
+
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: "документ", MinScore: 0.95})
+	require.NoError(t, err)
+	assert.Empty(t, resp.Items)
+}
+
+func TestSearchExplainControlsMatchedFields(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry("agent-kyc", "KYC Agent", "KYC AML проверка", `{"skills":[{"id":"kyc_aml_check","tags":["kyc","aml"]}]}`))
+
+	plain, err := svc.Search(context.Background(), AgentSearchRequest{Text: "kyc aml"})
+	require.NoError(t, err)
+	require.NotEmpty(t, plain.Items)
+	assert.Empty(t, plain.Items[0].MatchedFields)
+
+	explained, err := svc.Search(context.Background(), AgentSearchRequest{Text: "kyc aml", Explain: true})
+	require.NoError(t, err)
+	require.NotEmpty(t, explained.Items)
+	assert.NotEmpty(t, explained.Items[0].MatchedFields)
+}
+
+func TestSearchRejectsLongQuery(t *testing.T) {
+	svc := NewService()
+	_, err := svc.Search(context.Background(), AgentSearchRequest{Text: strings.Repeat("token ", 100)})
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "INVALID_QUERY")
+	assert.ErrorContains(t, err, "text exceeds 500 characters")
+}
+
+func TestSearchRejectsZeroMeaningfulTokens(t *testing.T) {
+	svc := NewService()
+	_, err := svc.Search(context.Background(), AgentSearchRequest{Text: "и с для по and the"})
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "INVALID_QUERY")
+	assert.ErrorContains(t, err, "only stop words")
+}
+
+func TestSearchTruncatesQueryTokens(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry("agent-doc", "Docs", "token-001 token-002 token-003", `{"skills":[{"id":"document_check"}]}`))
+
+	var parts []string
+	for i := 0; i < 80; i++ {
+		parts = append(parts, fmt.Sprintf("token-%03d", i))
+	}
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: strings.Join(parts, " ")})
+	require.NoError(t, err)
+	assert.Len(t, resp.Diagnostics.QueryTokens, 50)
+	assert.True(t, resp.Diagnostics.TruncatedTokens)
+}
+
+func TestSearchFindsSkilllessAgentByDescription(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry("agent-router", "Router Agent", "Маршрутизация заявок клиента", `{}`))
+
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: "маршрутизация заявок"})
+	require.NoError(t, err)
+	require.Len(t, resp.Items, 1)
+	assert.Equal(t, "agent-router", resp.Items[0].AgentID)
+	assert.Empty(t, resp.Items[0].Skill)
+	assert.Nil(t, resp.Items[0].Capability)
+}
+
+func TestSearchTieBreaksCapabilitiesWithinAgent(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry(
+		"agent-multi",
+		"Multi Agent",
+		"multi capability",
+		`{"skills":[{"id":"income","tags":["income"]},{"id":"income_verification","tags":["income"]}]}`,
+	))
+
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{Tags: []string{"income"}})
+	require.NoError(t, err)
+	require.Len(t, resp.Items, 1)
+	require.NotNil(t, resp.Items[0].Capability)
+	assert.Equal(t, "income_verification", resp.Items[0].Capability.ID)
+	assert.Equal(t, "income_verification", resp.Items[0].Skill)
+}
+
+func TestSearchSkillMatchingModes(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry(
+		"agent-scoring",
+		"Credit Agent",
+		"Кредитный агент",
+		`{"skills":[{"id":"credit_scoring","name":"Credit scoring","description":"Оценка кредитоспособности и PD","tags":["risk"],"abbreviations":["pd"],"searchTerms":["credit assessment"]}]}`,
+	))
+
+	cases := []struct {
+		name string
+		req  AgentSearchRequest
+	}{
+		{"exact skill id", AgentSearchRequest{Skills: []string{"credit_scoring"}}},
+		{"skill id component token", AgentSearchRequest{Text: "scoring"}},
+		{"short abbreviation", AgentSearchRequest{Text: "pd"}},
+		{"skill description text", AgentSearchRequest{Text: "кредитоспособности"}},
+		{"search term text", AgentSearchRequest{Text: "credit assessment"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, err := svc.Search(context.Background(), tc.req)
+			require.NoError(t, err)
+			require.NotEmpty(t, resp.Items)
+			assert.Equal(t, "agent-scoring", resp.Items[0].AgentID)
+			require.NotNil(t, resp.Items[0].Capability)
+			assert.Equal(t, "credit_scoring", resp.Items[0].Capability.ID)
+		})
+	}
 }
