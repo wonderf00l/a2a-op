@@ -307,3 +307,52 @@ func TestSearchRequestDefaults(t *testing.T) {
 	assert.Equal(t, 0.2, req.MinScore)
 	assert.False(t, req.Explain)
 }
+
+func TestBuildSearchableDocumentIndexesSkillFields(t *testing.T) {
+	rec := AgentRecord{
+		ID:          "agent-income",
+		Name:        "Income Agent",
+		Description: "Проверка дохода клиента",
+		Tags:        []string{"income"},
+		Skills: []SkillRef{{
+			ID:            "income_verification",
+			Name:          "Income verification",
+			Description:   "Проверка дохода по справкам 2НДФЛ",
+			Tags:          []string{"documents", "ndfl"},
+			SearchTerms:   []string{"подтверждение дохода", "salary verification"},
+			Abbreviations: []string{"2ndfl"},
+			Priority:      100,
+		}},
+	}
+	cfg := DefaultConfig()
+	doc := buildSearchableDocument(rec, cfg)
+	assert.Contains(t, doc.Tokens, "income")
+	assert.Contains(t, doc.Tokens, "verification")
+	assert.Contains(t, doc.Tokens, "доход")
+	assert.Contains(t, doc.Tokens, "2ndfl")
+	assert.Contains(t, doc.Tokens["2ndfl"], searchableField("skill[0].abbreviations[0]"))
+}
+
+func TestParseCardExtendedSkillMetadata(t *testing.T) {
+	skills, tags := parseCard(`{
+	  "tags":["finance"],
+	  "skills":[{
+	    "id":"income_verification",
+	    "name":"Income verification",
+	    "description":"Проверка дохода",
+	    "tags":["income"],
+	    "searchTerms":["salary verification"],
+	    "abbreviations":["ndfl"],
+	    "negativeSearchTerms":["tax calculation"],
+	    "priority":100,
+	    "deprecated":false
+	  }]
+	}`)
+	require.Len(t, skills, 1)
+	assert.Equal(t, []string{"finance"}, tags)
+	assert.Equal(t, []string{"salary verification"}, skills[0].SearchTerms)
+	assert.Equal(t, []string{"ndfl"}, skills[0].Abbreviations)
+	assert.Equal(t, []string{"tax calculation"}, skills[0].NegativeSearchTerms)
+	assert.Equal(t, 100, skills[0].Priority)
+	assert.False(t, skills[0].Deprecated)
+}

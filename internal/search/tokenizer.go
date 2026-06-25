@@ -10,6 +10,12 @@ type Config struct {
 	StopWords          map[string]struct{}
 }
 
+type TokenPair struct {
+	Normalized string
+	Original   string
+}
+
+
 func DefaultConfig() Config {
 	cfg := Config{
 		ShortTokenWhitelist: map[string]struct{}{},
@@ -51,26 +57,25 @@ func (c *Config) AddShortTokens(tokens []string) []string {
 	return warnings
 }
 
-func tokenizeWithConfig(text string, cfg Config) []string {
-	text = normalize(text)
-	var tokens []string
+func tokenizePairsWithConfig(text string, cfg Config) []TokenPair {
+	var pairs []TokenPair
 	var current []rune
 	flush := func() {
 		if len(current) == 0 {
 			return
 		}
-		raw := string(current)
+		original := string(current)
 		current = nil
-		token := stemRussian(raw)
+		token := stemRussian(normalize(original))
 		if _, stop := cfg.StopWords[token]; stop {
 			return
 		}
 		if len([]rune(token)) >= 3 {
-			tokens = append(tokens, token)
+			pairs = append(pairs, TokenPair{Normalized: token, Original: original})
 			return
 		}
 		if _, ok := cfg.ShortTokenWhitelist[token]; ok {
-			tokens = append(tokens, token)
+			pairs = append(pairs, TokenPair{Normalized: token, Original: original})
 		}
 	}
 	for _, r := range text {
@@ -81,8 +86,31 @@ func tokenizeWithConfig(text string, cfg Config) []string {
 		flush()
 	}
 	flush()
-	return dedupe(tokens)
+	return dedupeTokenPairs(pairs)
 }
+
+func dedupeTokenPairs(pairs []TokenPair) []TokenPair {
+	seen := map[string]struct{}{}
+	out := make([]TokenPair, 0, len(pairs))
+	for _, pair := range pairs {
+		if _, ok := seen[pair.Normalized]; ok {
+			continue
+		}
+		seen[pair.Normalized] = struct{}{}
+		out = append(out, pair)
+	}
+	return out
+}
+
+func tokenizeWithConfig(text string, cfg Config) []string {
+	pairs := tokenizePairsWithConfig(text, cfg)
+	out := make([]string, 0, len(pairs))
+	for _, pair := range pairs {
+		out = append(out, pair.Normalized)
+	}
+	return out
+}
+
 
 func splitIdentifierTokens(value string, cfg Config) []string {
 	normalized := strings.NewReplacer("_", " ", "-", " ", "/", " ").Replace(value)

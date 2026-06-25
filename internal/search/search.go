@@ -79,14 +79,20 @@ type AgentRecord struct {
 	Tags        []string
 	Endpoint    string
 	Skills      []SkillRef
+	Document    SearchableDocument
 }
 
 // SkillRef — описание навыка агента.
 type SkillRef struct {
-	ID          string
-	Name        string
-	Description string
-	Tags        []string
+	ID                  string
+	Name                string
+	Description         string
+	Tags                []string
+	SearchTerms         []string
+	Abbreviations       []string
+	NegativeSearchTerms []string
+	Priority            int
+	Deprecated          bool
 }
 
 // Service — потокобезопасный поисковый сервис по агентам.
@@ -142,6 +148,8 @@ func (s *Service) UpsertAgent(entry v1alpha2.AgentEntry) {
 		normTags = append(normTags, normalize(t))
 	}
 	rec.Tags = dedupe(normTags)
+
+	rec.Document = buildSearchableDocument(rec, s.config)
 
 	// Remove old index entries before inserting new ones
 	if old, ok := s.agents[id]; ok {
