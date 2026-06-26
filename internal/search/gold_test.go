@@ -33,7 +33,7 @@ func TestSearchGoldSetCore(t *testing.T) {
 	require.NoError(t, err)
 	var file goldQueriesFile
 	require.NoError(t, yaml.Unmarshal(data, &file))
-	require.GreaterOrEqual(t, len(file.Queries), 8)
+	require.GreaterOrEqual(t, len(file.Queries), 10)
 
 	for _, tc := range file.Queries {
 		t.Run(tc.ID, func(t *testing.T) {

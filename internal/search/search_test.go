@@ -505,17 +505,20 @@ func TestFuzzyFallbackRunsForLowConfidencePrimaryResults(t *testing.T) {
 		"agent-scoring",
 		"Credit Scoring Agent",
 		"Кредитный скоринг заемщика",
-		`{"skills":[{"id":"credit_scoring","description":"Оценка кредитоспособности клиента","tags":["credit","risk"]}]}`,
+		`{"skills":[{"id":"credit_scoring","name":"Credit scoring","description":"Оценка кредитоспособности клиента","tags":["credit","risk"],"searchTerms":["скоринг","кредитный скоринг"]}]}`,
 	))
 	svc.UpsertAgent(makeEntry(
 		"agent-doc",
 		"Document Agent",
 		"документ клиента",
-		`{"skills":[{"id":"document_check","tags":["documents"]}]}`,
+		`{"skills":[{"id":"document_check","name":"Document check","tags":["documents"]}]}`,
 	))
 
-	// Use "скоринговый" which has 0.714 similarity to "скоринг" (>= 0.50 threshold)
-	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: "скоринговый кредитоспособ", Limit: 3, MinScore: 0.001})
+	// Test fuzzy fallback triggered by low primary confidence
+	// Query "assessment" partially matches description but gives low score
+	// Primary result has low confidence → shouldRunFuzzy() triggers
+	// Fuzzy finds better match via "credit" token similarity
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{Text: "assessment creditt", Limit: 3, MinScore: 0.001})
 	require.NoError(t, err)
 	require.NotEmpty(t, resp.Items)
 	assert.Equal(t, "agent-scoring", resp.Items[0].AgentID)

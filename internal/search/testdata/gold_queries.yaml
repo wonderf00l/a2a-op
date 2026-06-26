@@ -32,4 +32,16 @@ queries:
     text: "оценка недвижимости ипотека"
     expectedAgent: agent-property-valuation
     expectedCapability: property_valuation
+  - id: typo_fuzzy
+    text: "кредитный скоренг"
+    minScore: 0.05
+    expectedAgent: agent-scoring
+    expectedCapability: credit_scoring
+    expectedConfidence: low
+  - id: low_confidence_document
+    text: "клиентский документ"
+    minScore: 0.05
+    expectedAgent: agent-document
+    expectedCapability: document_check
+    expectedConfidence: low
 

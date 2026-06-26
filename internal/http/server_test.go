@@ -594,7 +594,7 @@ func TestHandleSearch_OldClientCanDecodeSupersetResponse(t *testing.T) {
 	}, nil).AnyTimes()
 	srv := newTestServer(t, svc, mockRules)
 
-	body, _ := json.Marshal(search.AgentSearchRequest{Text: "kyc", Explain: true})
+	body, _ := json.Marshal(search.AgentSearchRequest{Text: "kyc", Explain: true, MinScore: 0.05})
 	req := httptest.NewRequest(http.MethodPost, "/v1/agents/search", bytes.NewReader(body))
 	req.Header.Set("x-agent-CN", "CN="+clientCN)
 	w := httptest.NewRecorder()
@@ -632,7 +632,7 @@ func TestHandleSearch_ExplainDoesNotLeakHiddenAgentDiagnostics(t *testing.T) {
 	}, nil).AnyTimes()
 	srv := newTestServer(t, svc, mockRules)
 
-	body, _ := json.Marshal(search.AgentSearchRequest{Text: "visible hidden_secret", Explain: true, Limit: 5})
+	body, _ := json.Marshal(search.AgentSearchRequest{Text: "visible hidden_secret", Explain: true, Limit: 5, MinScore: 0.05})
 	req := httptest.NewRequest(http.MethodPost, "/v1/agents/search", bytes.NewReader(body))
 	req.Header.Set("x-agent-CN", "CN="+clientCN)
 	w := httptest.NewRecorder()
