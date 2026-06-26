@@ -7,6 +7,7 @@ type searchableField string
 type SearchableDocument struct {
 	Tokens         map[string]map[searchableField]struct{}
 	OriginalTokens map[string]string
+	Trigrams       map[string]map[string]struct{} // token → trigram set
 }
 
 func buildSearchableDocument(rec AgentRecord, cfg Config) SearchableDocument {
@@ -57,5 +58,27 @@ func buildSearchableDocument(rec AgentRecord, cfg Config) SearchableDocument {
 			add(searchableField(fmt.Sprintf("skill[%d].abbreviations[%d]", i, j)), abbr)
 		}
 	}
+
+	// Precompute trigrams for tokens ≥4 runes
+	doc.Trigrams = make(map[string]map[string]struct{})
+	for token := range doc.Tokens {
+		if len([]rune(token)) >= 4 {
+			doc.Trigrams[token] = trigrams(token)
+		}
+	}
+
 	return doc
+}
+
+// trigrams generates the set of trigrams for a string.
+func trigrams(s string) map[string]struct{} {
+	r := []rune(s)
+	out := map[string]struct{}{}
+	if len(r) < 3 {
+		return out
+	}
+	for i := 0; i <= len(r)-3; i++ {
+		out[string(r[i:i+3])] = struct{}{}
+	}
+	return out
 }

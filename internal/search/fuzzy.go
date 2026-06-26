@@ -11,15 +11,14 @@ func shouldRunFuzzy(scored []candidateScore) bool {
 
 func fuzzyCandidates(records map[string]AgentRecord, queryTokens []string, req AgentSearchRequest) []candidateScore {
 	var out []candidateScore
+	longTokens := longTokenSet(queryTokens)
 	for _, rec := range records {
 		bestScore := 0
 		var bestMatch string
-		for queryToken := range longTokenSet(queryTokens) {
-			for token := range rec.Document.Tokens {
-				if len([]rune(token)) < 4 {
-					continue
-				}
-				similarity := dice3(queryToken, token)
+		for queryToken := range longTokens {
+			queryTrigrams := trigrams(queryToken)
+			for token, docTrigrams := range rec.Document.Trigrams {
+				similarity := dice3Cached(queryTrigrams, docTrigrams)
 				if similarity >= 0.50 {
 					bestScore += 10
 					bestMatch = "fuzzy: " + queryToken + " ~ " + token
@@ -71,26 +70,18 @@ func longTokenSet(tokens []string) map[string]struct{} {
 func dice3(a, b string) float64 {
 	ag := trigrams(a)
 	bg := trigrams(b)
-	if len(ag) == 0 || len(bg) == 0 {
+	return dice3Cached(ag, bg)
+}
+
+func dice3Cached(queryTrigrams, docTrigrams map[string]struct{}) float64 {
+	if len(queryTrigrams) == 0 || len(docTrigrams) == 0 {
 		return 0
 	}
 	intersection := 0
-	for gram := range ag {
-		if _, ok := bg[gram]; ok {
+	for gram := range queryTrigrams {
+		if _, ok := docTrigrams[gram]; ok {
 			intersection++
 		}
 	}
-	return float64(2*intersection) / float64(len(ag)+len(bg))
-}
-
-func trigrams(s string) map[string]struct{} {
-	r := []rune(s)
-	out := map[string]struct{}{}
-	if len(r) < 3 {
-		return out
-	}
-	for i := 0; i <= len(r)-3; i++ {
-		out[string(r[i:i+3])] = struct{}{}
-	}
-	return out
+	return float64(2*intersection) / float64(len(queryTrigrams)+len(docTrigrams))
 }

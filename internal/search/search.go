@@ -171,11 +171,12 @@ type SkillRef struct {
 // Service — потокобезопасный поисковый сервис по агентам.
 // Индексирует агентов по skill ID и тегам для быстрого автодополнения и фасетного поиска.
 type Service struct {
-	mu     sync.RWMutex
-	agents map[string]AgentRecord
-	skills map[string]map[string]struct{} // normalized skill ID → множество agent ID
-	tags   map[string]map[string]struct{} // normalized tag → множество agent ID
-	config Config
+	mu         sync.RWMutex
+	agents     map[string]AgentRecord
+	skills     map[string]map[string]struct{} // normalized skill ID → множество agent ID
+	tags       map[string]map[string]struct{} // normalized tag → множество agent ID
+	tokenIndex map[string]map[string]struct{} // token → set of agentIDs
+	config     Config
 }
 
 // NewService создаёт новый экземпляр Service.
@@ -185,10 +186,11 @@ func NewService() *Service {
 
 func NewServiceWithConfig(cfg Config) *Service {
 	return &Service{
-		agents: make(map[string]AgentRecord),
-		skills: make(map[string]map[string]struct{}),
-		tags:   make(map[string]map[string]struct{}),
-		config: cfg,
+		agents:     make(map[string]AgentRecord),
+		skills:     make(map[string]map[string]struct{}),
+		tags:       make(map[string]map[string]struct{}),
+		tokenIndex: make(map[string]map[string]struct{}),
+		config:     cfg,
 	}
 }
 
@@ -239,6 +241,12 @@ func (s *Service) UpsertAgent(entry v1alpha2.AgentEntry) {
 				delete(s.tags, tag)
 			}
 		}
+		for token := range old.Document.Tokens {
+			delete(s.tokenIndex[token], id)
+			if len(s.tokenIndex[token]) == 0 {
+				delete(s.tokenIndex, token)
+			}
+		}
 	}
 
 	// Update agent record and indices
@@ -255,6 +263,12 @@ func (s *Service) UpsertAgent(entry v1alpha2.AgentEntry) {
 			s.tags[tag] = make(map[string]struct{})
 		}
 		s.tags[tag][id] = struct{}{}
+	}
+	for token := range rec.Document.Tokens {
+		if s.tokenIndex[token] == nil {
+			s.tokenIndex[token] = make(map[string]struct{})
+		}
+		s.tokenIndex[token][id] = struct{}{}
 	}
 }
 
@@ -275,6 +289,12 @@ func (s *Service) DeleteAgent(id string) {
 			delete(s.tags[tag], id)
 			if len(s.tags[tag]) == 0 {
 				delete(s.tags, tag)
+			}
+		}
+		for token := range rec.Document.Tokens {
+			delete(s.tokenIndex[token], id)
+			if len(s.tokenIndex[token]) == 0 {
+				delete(s.tokenIndex, token)
 			}
 		}
 		delete(s.agents, id)
@@ -350,8 +370,28 @@ func (s *Service) Search(ctx context.Context, req AgentSearchRequest) (AgentSear
 	if err != nil {
 		return AgentSearchResponse{}, err
 	}
+
+	// Build candidate set from token index
+	candidateIDs := make(map[string]struct{})
+
+	// If we have text query tokens, use inverted index to filter candidates
+	if len(queryTokens) > 0 {
+		for _, token := range queryTokens {
+			for agentID := range s.tokenIndex[token] {
+				candidateIDs[agentID] = struct{}{}
+			}
+		}
+	} else {
+		// No text query - consider all agents (for Skills/Tags filters)
+		for agentID := range s.agents {
+			candidateIDs[agentID] = struct{}{}
+		}
+	}
+
+	// Score only candidates
 	var scored []candidateScore
-	for _, rec := range s.agents {
+	for agentID := range candidateIDs {
+		rec := s.agents[agentID]
 		c := scoreRecord(rec, req, queryTokens, req.Explain)
 		if c.item.AgentID == "" || c.item.Score == 0 {
 			continue
