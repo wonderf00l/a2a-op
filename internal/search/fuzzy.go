@@ -12,11 +12,15 @@ func shouldRunFuzzy(scored []candidateScore) bool {
 func fuzzyCandidates(records map[string]AgentRecord, queryTokens []string, req AgentSearchRequest) []candidateScore {
 	var out []candidateScore
 	longTokens := longTokenSet(queryTokens)
+	// Precompute trigrams for all query tokens once (saves ~500 recomputations per agent)
+	longTokenTrigrams := make(map[string]map[string]struct{}, len(longTokens))
+	for queryToken := range longTokens {
+		longTokenTrigrams[queryToken] = trigrams(queryToken)
+	}
 	for _, rec := range records {
 		bestScore := 0
 		var bestMatch string
-		for queryToken := range longTokens {
-			queryTrigrams := trigrams(queryToken)
+		for queryToken, queryTrigrams := range longTokenTrigrams {
 			for token, docTrigrams := range rec.Document.Trigrams {
 				similarity := dice3Cached(queryTrigrams, docTrigrams)
 				if similarity >= 0.50 {
