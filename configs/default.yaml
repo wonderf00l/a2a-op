@@ -1,7 +1,7 @@
 watchNamespaces:
   - default
   - test
-metricsAddr: "0"
 healthPort: 8081
+metricsPort: 0
 mcpPort: 8090
 logLevel: info

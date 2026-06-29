@@ -128,9 +128,11 @@
       "maximum": 65535,
       "description": "Порт health/readiness endpoints внутри pod"
     },
-    "metricsAddr": {
-      "type": "string",
-      "minLength": 1
+    "metricsPort": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "Порт metrics endpoint. Значение 0 отключает metrics server."
     },
     "mcp": {
       "type": "object",

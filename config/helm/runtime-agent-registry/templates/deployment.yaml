@@ -37,7 +37,6 @@ spec:
         - /manager
         args:
         - --config=/etc/runtime-agent-registry/config.yaml
-        - --metrics-bind-address={{ .Values.metricsAddr }}
         {{- if .Values.leaderElect }}
         - --leader-elect
         {{- end }}

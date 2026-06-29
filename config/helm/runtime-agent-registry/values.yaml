@@ -25,7 +25,7 @@ leaderElect: false
 
 # Порты служебных endpoints
 healthPort: 8081
-metricsAddr: "0"
+metricsPort: 0
 
 # MCP сервер
 mcp:

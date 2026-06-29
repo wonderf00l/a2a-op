@@ -12,5 +12,6 @@ data:
       - {{ . | quote }}
     {{- end }}
     healthPort: {{ .Values.healthPort }}
+    metricsPort: {{ .Values.metricsPort }}
     mcpPort: {{ .Values.mcp.port }}
     logLevel: {{ .Values.config.logLevel | quote }}

@@ -13,7 +13,7 @@ import (
 
 type Config struct {
 	WatchNamespaces []string `yaml:"watchNamespaces" json:"watchNamespaces"`
-	MetricsAddr     string   `yaml:"metricsAddr" json:"metricsAddr"`
+	MetricsPort     int      `yaml:"metricsPort" json:"metricsPort"`
 	HealthPort      int      `yaml:"healthPort" json:"healthPort"`
 	MCPPort         int      `yaml:"mcpPort" json:"mcpPort"`
 	// LogLevel задаёт уровень логирования: trace, debug, info, warn, error. По умолчанию info.
@@ -57,6 +57,10 @@ func validate(cfg *Config) error {
 		if strings.TrimSpace(namespace) == "" {
 			return fmt.Errorf("watchNamespaces[%d] не должен быть пустым", i)
 		}
+	}
+
+	if cfg.MetricsPort != 0 && (cfg.MetricsPort < 1 || cfg.MetricsPort > 65535) {
+		return errors.New("metricsPort должен быть 0 или в диапазоне 1-65535")
 	}
 
 	if cfg.MCPPort < 1 || cfg.MCPPort > 65535 {

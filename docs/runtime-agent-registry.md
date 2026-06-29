@@ -76,8 +76,8 @@ config:
 
 leaderElect: false
 
-healthProbeAddr: 8081
-metricsAddr: "0"
+healthPort: 8081
+metricsPort: 0
 
 mcp:
   port: 8090
@@ -157,12 +157,12 @@ istio:
 | `registry_path_istio`, `sha256_istio` | Образ `istio-proxy` для egress gateway, если в чарте включён Istio egress. |
 | `replicaCount` | Количество pod RTAR. Для значения больше `1` включайте `leaderElect: true`. |
 | `serviceAccount` | Управляет созданием ServiceAccount и его annotations. Если `create: false`, используется указанный `name` или `default`. |
-| `config.watchNamespaces` | Список namespace, где RTAR читает `AgentEntry` и `AgentEntryAccessRuleSlice`. Чарт создаёт `Role` и `RoleBinding` в каждом namespace из списка. |
+| `config.watchNamespaces` | Список namespace, где RTAR читает `AgentEntry` и `AgentEntryAccessRuleSlice`. Чарт создаёт `ClusterRole` и `ClusterRoleBinding` для доступа к CRD во всех namespace. |
 | `config.logLevel` | Уровень логирования приложения: `trace`, `debug`, `info`, `warn`, `error`. |
 | `leaderElect` | Включает leader election controller-runtime. Нужен при нескольких репликах. |
-| `healthProbeAddr` | Порт health/readiness endpoints внутри pod (integer). Шаблон автоматически добавляет `:` при передачи в `--health-probe-bind-address`. |
-| `metricsAddr` | Адрес metrics endpoint. Значение `"0"` отключает metrics server. |
-| `mcp.port` | Порт контейнера, Kubernetes Service и mcpAddr для MCP server (integer). Шаблон автоматически формирует `:port` для `mcpAddr`. |
+| `healthPort` | Порт health/readiness endpoints внутри pod (integer). |
+| `metricsPort` | Порт metrics endpoint (integer). Значение `0` отключает metrics server. |
+| `mcp.port` | Порт контейнера, Kubernetes Service и mcpPort для MCP server (integer). |
 | `mcp.service` | Управляет созданием Service для MCP server: `enabled`, `type`, `annotations`. |
 | `resources` | CPU и memory requests/limits для основного контейнера RTAR. |
 | `securityContext`, `podSecurityContext` | Security context контейнера и pod. По умолчанию компонент запускается non-root. |
@@ -194,24 +194,26 @@ Deployment запускает manager с аргументом:
 watchNamespaces:
   - a2a-server
   - a2a-crd
-mcpAddr: ":8090"
+healthPort: 8081
+metricsPort: 0
+mcpPort: 8090
 logLevel: "info"
 ```
 
 | Поле | Описание |
 | --- | --- |
 | `watchNamespaces` | Namespace, за которыми следит RTAR. Только ресурсы из этих namespace сохраняются в repository и доступны по запросу на MCP server после проверки доступа. |
-| `mcpAddr` | TCP-адрес MCP server внутри процесса RTAR. Если порт недоступен, процесс завершится ошибкой при старте. |
+| `healthPort` | Порт health/readiness endpoints. Шаблон сам строит `:port`. |
+| `metricsPort` | Порт metrics endpoint. Значение `0` отключает metrics server. Шаблон сам строит `:port` или `0`. |
+| `mcpPort` | Порт MCP server внутри процесса RTAR. Если порт недоступен, процесс завершится ошибкой при старте. |
 | `logLevel` | Уровень логирования RTAR. При пустом или некорректном значении используется `info`. |
 
 Часть параметров Helm не входит в файл конфигурации приложения, а управляет Deployment и Kubernetes-ресурсами:
 
 | Helm value | Как используется |
 | --- | --- |
-| `healthProbeAddr` | Передаётся в manager как `--health-probe-bind-address`. |
-| `metricsAddr` | Передаётся в manager как `--metrics-bind-address`. |
 | `leaderElect` | При `true` добавляет флаг `--leader-elect`. |
-| `mcp.port` | Используется как `containerPort` и порт Service; должен соответствовать порту из `mcp.addr`. |
+| `mcp.port` | Используется как `containerPort` и порт Service. |
 
 ---
 
