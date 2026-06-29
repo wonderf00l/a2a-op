@@ -42,6 +42,7 @@ func fuzzyCandidates(records map[string]AgentRecord, queryTokens []string, req A
 				Name:        rec.Name,
 				Description: rec.Description,
 				Endpoint:    rec.Endpoint,
+				URI:         buildAgentURI(rec),
 			}
 			if len(rec.Skills) > 0 {
 				c.item.Skill = rec.Skills[0].ID

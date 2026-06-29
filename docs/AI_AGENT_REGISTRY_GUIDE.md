@@ -254,3 +254,24 @@ LLM: Итерация 2
 - [Search API Reference](./API_REFERENCE.md)
 - [Ranking Algorithm](./RANKING_ALGORITHM.md)
 - [Fuzzy Matching](./FUZZY_MATCHING.md)
+
+## Bounded Low-Confidence Fallback
+
+Use search first for every step. Search returns ranked candidates and each item includes `uri` for reading a full AgentCard only when fallback is needed.
+
+### Retry vs Card Analysis
+
+- Use the search result directly when confidence is `high` or `medium`.
+- Retry `search_agents` once when confidence is `low` and `missingTokens` is non-empty.
+- Use `read_agent_card({"uri": item.uri})` when retry did not improve confidence.
+- Use `read_agent_card({"uri": item.uri})` immediately when confidence is `low` and `missingTokens` is empty.
+- Do not use card fallback for `diagnostics.zeroResult=true`; simplify the search or report no agent.
+
+### Bounded Rules
+
+- Read only URIs that came from `search_agents` results.
+- Read at most 5 unique card URIs total across all low-confidence steps.
+- De-duplicate URIs before reading.
+- Prioritize required steps over optional steps.
+- Cached rereads are free.
+- Do not call raw MCP `resources.read` from an LLM prompt; intake2 exposes `read_agent_card`.

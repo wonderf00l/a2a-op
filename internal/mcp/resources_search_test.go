@@ -352,3 +352,55 @@ func TestHandleV1AgentsSearchStructuredArgs(t *testing.T) {
 	require.NotEmpty(t, resp.Items)
 	require.Equal(t, "agent-income-verification", resp.Items[0].AgentID)
 }
+
+func TestHandleV1AgentsSearchIncludesReadableURI(t *testing.T) {
+	ctx := context.Background()
+	const clientCN = "CI11111111"
+
+	card := `{"skills":[{"id":"income_verification","description":"Проверка дохода","tags":["income"]}]}`
+	entry := makeEntry("agent-income-verification", "Income Verification", "Проверка дохода клиента", card)
+	entry.Spec.AgentVersion = "0.1.0"
+	entry.Spec.Protocol = "A2A"
+
+	svc := search.NewService()
+	svc.UpsertAgent(entry)
+
+	ctrl := gomock.NewController(t)
+	mockRules := accessmocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
+		makeAllowRule("agent-income-verification", clientCN),
+	}, nil).AnyTimes()
+
+	cache := agententry.NewMemoryCache()
+	require.NoError(t, cache.Upsert(ctx, "default/agent-income-verification", entry))
+	srv := newSearchTestServer(t, svc, cache, mockRules)
+
+	req := buildToolRequest(clientCN, map[string]any{
+		"text":  "доход",
+		"tags":  []any{"income"},
+		"limit": float64(20),
+	})
+
+	result, err := srv.handleV1AgentsSearch(ctx, req)
+
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.False(t, result.IsError, "result should not be an error: %s", result.Content)
+	
+	text, ok := result.Content[0].(mcp.TextContent)
+	require.True(t, ok, "content should be mcp.TextContent, got %T", result.Content[0])
+	
+	var resp search.AgentSearchResponse
+	require.NoError(t, json.Unmarshal([]byte(text.Text), &resp), "text: %s", text.Text)
+	require.NotEmpty(t, resp.Items, "search returned empty: %s", text.Text)
+	require.Equal(t, "agent://agent-income-verification/A2A/0.1.0", resp.Items[0].URI)
+
+	// Verify the URI is readable via resources/read
+	readReq := mcp.ReadResourceRequest{}
+	readReq.Params.URI = resp.Items[0].URI
+	readReq.Header = http.Header{}
+	readReq.Header.Set("x-agent-CN", "CN="+clientCN)
+	contents, err := srv.handleReadResource(ctx, readReq)
+	require.NoError(t, err)
+	require.NotEmpty(t, contents)
+}

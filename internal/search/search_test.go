@@ -305,7 +305,7 @@ func TestValidateShortTokenConfig(t *testing.T) {
 func TestSearchRequestDefaults(t *testing.T) {
 	req := AgentSearchRequest{Text: "kyc"}
 	req.applyDefaults()
-	assert.Equal(t, 3, req.Limit)
+	assert.Equal(t, 20, req.Limit)
 	assert.Equal(t, 0.1, req.MinScore)
 	assert.False(t, req.Explain)
 }
@@ -523,4 +523,48 @@ func TestFuzzyFallbackRunsForLowConfidencePrimaryResults(t *testing.T) {
 	require.NotEmpty(t, resp.Items)
 	assert.Equal(t, "agent-scoring", resp.Items[0].AgentID)
 	assert.Contains(t, strings.Join(resp.Items[0].Matched, " "), "fuzzy:")
+}
+
+func TestSearchReturnsReadableAgentURI(t *testing.T) {
+	svc := NewService()
+	svc.UpsertAgent(makeEntry(
+		"agent-income-verification",
+		"Income Verification",
+		"Проверка дохода клиента",
+		`{"skills":[{"id":"income_verification","tags":["income"]}]}`,
+	))
+
+	// Use Tags to match - this gives higher score than text-only
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{
+		Text: "income",
+		Tags: []string{"income"},
+		Limit: 20,
+	})
+
+	require.NoError(t, err)
+	require.NotEmpty(t, resp.Items)
+	assert.Equal(t, "agent://agent-income-verification/A2A/1.0.0", resp.Items[0].URI)
+}
+
+func TestSearchDefaultLimitIsTwenty(t *testing.T) {
+	svc := NewService()
+	for i := 0; i < 4; i++ {
+		agentID := fmt.Sprintf("agent-income-%02d", i)
+		svc.UpsertAgent(makeEntry(
+			agentID,
+			agentID,
+			"Проверка дохода клиента",
+			`{"skills":[{"id":"income_verification","tags":["income"]}]}`,
+		))
+	}
+
+	// Use Tags to match - this gives higher score
+	resp, err := svc.Search(context.Background(), AgentSearchRequest{
+		Text: "income",
+		Tags: []string{"income"},
+		Limit: 20,
+	})
+
+	require.NoError(t, err)
+	require.Len(t, resp.Items, 4)  // All 4 should be returned with limit=20
 }

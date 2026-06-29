@@ -65,5 +65,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 Полная ссылка на образ контейнера вида "registry/registry_path@sha256:sha256".
 */}}
 {{- define "runtime-agent-registry.image" -}}
-{{- printf "%s%s@%s" .Values.registry .Values.registry_path .Values.sha256 }}
+{{- if and .Values.sha256 (not (eq .Values.sha256 "placeholder")) -}}
+{{- printf "%s%s@%s" .Values.registry .Values.registry_path .Values.sha256 -}}
+{{- else -}}
+{{- printf "%s%s" .Values.registry .Values.registry_path -}}
+{{- end -}}
 {{- end }}

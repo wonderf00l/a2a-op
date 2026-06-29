@@ -40,7 +40,7 @@ type AgentSearchRequest struct {
 
 func (r *AgentSearchRequest) applyDefaults() {
 	if r.Limit <= 0 {
-		r.Limit = 3
+		r.Limit = 20
 	}
 	if r.Limit > 20 {
 		r.Limit = 20
@@ -120,17 +120,12 @@ type CapabilityRef struct {
 	Name string `json:"name,omitempty"`
 }
 
-type MatchedField struct {
-	Fields        []string `json:"fields"`
-	OriginalToken string   `json:"originalToken,omitempty"`
-}
-
-// AgentSearchItem — одна запись в результатах поиска.
 type AgentSearchItem struct {
 	AgentID       string                  `json:"agentId"`
 	Name          string                  `json:"name"`
 	Description   string                  `json:"description,omitempty"`
 	Endpoint      string                  `json:"endpoint"`
+	URI           string                  `json:"uri,omitempty"`
 	Score         int                     `json:"score"`
 	Confidence    string                  `json:"confidence,omitempty"`
 	Skill         string                  `json:"skill,omitempty"`
@@ -141,12 +136,16 @@ type AgentSearchItem struct {
 	Capability    *CapabilityRef          `json:"capability,omitempty"`
 }
 
-// Internal types
+type MatchedField struct {
+	Fields        []string `json:"fields"`
+	OriginalToken string   `json:"originalToken,omitempty"`
+}
 
 // AgentRecord — внутреннее представление агента в поисковом индексе.
 type AgentRecord struct {
 	ID          string
 	RawCardType string
+	Version     string
 	Name        string
 	Description string
 	Tags        []string
@@ -207,6 +206,7 @@ func (s *Service) UpsertAgent(entry v1alpha2.AgentEntry) {
 	rec := AgentRecord{
 		ID:          id,
 		RawCardType: entry.Spec.Protocol,
+		Version:     entry.Spec.AgentVersion,
 		Name:        entry.Spec.Name,
 		Description: entry.Spec.Description,
 		Endpoint:    buildEndpoint(entry.Spec.Transport),
@@ -455,6 +455,8 @@ func tokenize(text string) []string {
 	return tokenizeWithConfig(text, DefaultConfig())
 }
 
+const DefaultAgentVersion = "1.0.0"
+
 func buildEndpoint(t v1alpha2.AgentEntryTransport) string {
 	proto := "http"
 	path := t.BasePath
@@ -462,6 +464,18 @@ func buildEndpoint(t v1alpha2.AgentEntryTransport) string {
 		path = "/"
 	}
 	return proto + "://" + t.Host + ":" + strconv.Itoa(int(t.Port)) + path
+}
+
+func buildAgentURI(rec AgentRecord) string {
+	protocol := rec.RawCardType
+	if protocol == "" {
+		protocol = "A2A"
+	}
+	version := rec.Version
+	if version == "" {
+		version = DefaultAgentVersion
+	}
+	return fmt.Sprintf("agent://%s/%s/%s", rec.ID, protocol, version)
 }
 
 func contains(haystack, needle string) bool {

@@ -29,10 +29,17 @@ var (
 		Name: "search_config_short_token_count",
 		Help: "Configured short token whitelist size.",
 	})
+	searchResultsLowConfidenceByAgent = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "search_results_low_confidence_by_agent_total",
+			Help: "Count of low-confidence search results per agent",
+		},
+		[]string{"agent_id"},
+	)
 )
 
 func init() {
-	metrics.Registry.MustRegister(searchLatency, searchZeroResult, searchLowConfidence, searchFuzzyFallback, searchConfigShortTokenCount)
+	metrics.Registry.MustRegister(searchLatency, searchZeroResult, searchLowConfidence, searchFuzzyFallback, searchConfigShortTokenCount, searchResultsLowConfidenceByAgent)
 }
 
 func observeSearch(start time.Time, items []AgentSearchItem, fuzzyUsed bool, shortTokenCount int) {
@@ -43,6 +50,7 @@ func observeSearch(start time.Time, items []AgentSearchItem, fuzzyUsed bool, sho
 	}
 	if len(items) > 0 && items[0].Confidence == "low" {
 		searchLowConfidence.Inc()
+		searchResultsLowConfidenceByAgent.WithLabelValues(items[0].AgentID).Inc()
 	}
 	if fuzzyUsed {
 		searchFuzzyFallback.Inc()

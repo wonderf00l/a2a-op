@@ -6,13 +6,38 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
+	"sigs.k8s.io/controller-runtime/pkg/metrics"
 )
+
+var (
+	mcpResourceReadTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "mcp_resource_read_total",
+			Help: "Total MCP resource read operations",
+		},
+		[]string{"resource_type"},
+	)
+	mcpResourceReadLatency = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "mcp_resource_read_latency_seconds",
+			Help:    "MCP resource read latency",
+			Buckets: prometheus.DefBuckets,
+		},
+		[]string{"resource_type"},
+	)
+)
+
+func init() {
+	metrics.Registry.MustRegister(mcpResourceReadTotal, mcpResourceReadLatency)
+}
 
 // extractClientCN извлекает значение CN из DN-строки заголовка x-agent-CN.
 // Принимает строку вида "CN=CI11111111,O=TestOrg,L=City,ST=State,C=US".
@@ -46,6 +71,12 @@ func parseAgentURI(uri string) (agententry.EntryKey, error) {
 
 // handleReadResource обрабатывает запрос на чтение карточки агента по URI.
 func (s *Server) handleReadResource(ctx context.Context, req mcp.ReadResourceRequest) ([]mcp.ResourceContents, error) {
+	start := time.Now()
+	defer func() {
+		mcpResourceReadTotal.WithLabelValues("agent_card").Inc()
+		mcpResourceReadLatency.WithLabelValues("agent_card").Observe(time.Since(start).Seconds())
+	}()
+
 	rawCN := req.Header.Get("x-agent-CN")
 	cn, err := extractClientCN(rawCN)
 	if err != nil {
@@ -215,7 +246,7 @@ func v1AgentsSearchTool() mcp.Tool {
 		mcp.WithString("text", mcp.Description("Natural-language task description or business terms, for example: проверка дохода НДФЛ")),
 		mcp.WithArray("skills", mcp.WithStringItems(), mcp.Description("Known skill IDs for exact ranking boost; optional and not a hard filter")),
 		mcp.WithArray("tags", mcp.WithStringItems(), mcp.Description("Known tags for ranking boost; optional")),
-		mcp.WithNumber("limit", mcp.Description("Max results to return; default 3, max 20")),
+		mcp.WithNumber("limit", mcp.Description("Max results to return; default 20, max 20")),
 		mcp.WithNumber("minScore", mcp.Description("Minimum normalized relevance 0.0-1.0; default 0.1")),
 		mcp.WithBoolean("explain", mcp.Description("Include field-level matchedFields diagnostics; default false")),
 	)
@@ -280,7 +311,7 @@ func (s *Server) handleV1AgentsSearch(ctx context.Context, req mcp.CallToolReque
 
 	originalLimit := searchReq.Limit
 	if originalLimit <= 0 {
-		originalLimit = 3
+		originalLimit = 20
 	}
 	searchReq.Limit = 20
 

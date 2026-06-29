@@ -40,6 +40,7 @@ func scoreRecord(rec AgentRecord, req AgentSearchRequest, queryTokens []string, 
 			Name:        rec.Name,
 			Description: rec.Description,
 			Endpoint:    rec.Endpoint,
+			URI:         buildAgentURI(rec),
 			Capability:  &CapabilityRef{ID: skill.ID, Name: skill.Name},
 			Skill:       skill.ID,
 		}
@@ -146,6 +147,7 @@ func scoreAgentLevel(rec AgentRecord, queryTokens []string, explain bool) candid
 		Name:        rec.Name,
 		Description: rec.Description,
 		Endpoint:    rec.Endpoint,
+		URI:         buildAgentURI(rec),
 	}
 	matchedFields := map[string]MatchedField{}
 	matchedSet := map[string]struct{}{}
