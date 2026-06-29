@@ -1,3 +1,4 @@
+{{- if .Values.istio.revision }}
 apiVersion: networking.istio.io/v1alpha3
 kind: EnvoyFilter
 metadata:
@@ -41,3 +42,4 @@ spec:
       {{- else }}
       app: istio-ingressgateway
       {{- end }}
+{{- end }}
