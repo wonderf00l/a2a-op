@@ -20,6 +20,7 @@ import (
 	"context"
 	"crypto/tls"
 	"flag"
+	"fmt"
 	"os"
 	"time"
 
@@ -238,7 +239,7 @@ func main() {
 
 	ctx := ctrl.SetupSignalHandler()
 
-	mcpSrv := mcp.NewServer(agentRepo, accessRepo, cfg.MCPAddr, zl)
+	mcpSrv := mcp.NewServer(agentRepo, accessRepo, fmt.Sprintf(":%d", cfg.MCPPort), zl)
 	if err := mcpSrv.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to start MCP server")
 		os.Exit(1)
