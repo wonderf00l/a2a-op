@@ -58,32 +58,36 @@ def onDistrib(app, distr) {
 
     ctrlBuildToolsVersion = buildEnvs['CTRL_BUILD_TOOLS_VERSION']
 
-    withBuildCred {
-        println 'Получаем файл controller-build-tools'
-
-        sh(script: "curl -D- -k  --user '${USER}:${PASSWORD}' ${nexus_ci}/ru/sbt/synapse/controller-build-tools/${ctrlBuildToolsVersion}/controller-build-tools-${ctrlBuildToolsVersion}.tar.gz  --output controller-build-tools.tar.gz")
-    }
-
-    buildArgs = "--build-arg BASE_IMAGE=${argBuildImage} --build-arg VERSION=${version} --build-arg COMMIT=${commit}" +
-                " --build-arg BRANCH=${app.branch} --build-arg CONTROLLER_TOOLS_VERSION=v${ctrlBuildToolsVersion}"
-
-    skipTests = buildEnvs['SKIP_TESTS'] == 'true'
-
-    if (skipTests) {
-        buildArgs += ' --build-arg BUILD_CMD=build-no-vet'
-    } else {
-        runTests(prInfo, buildEnvs, argBuildImage)
-    }
-    dockerImageName = 'build-img'
 
 
-    sh "docker build ${buildArgs} --network host --progress=plain -f DockerfileBuild ./  -t $dockerImageName"
-    id = sh(script: "docker create $dockerImageName sh", returnStdout: true)
-    sh "docker cp ${id.trim()}:/go/src/app/bin/manager ./manager"
-    sh "docker rm -v ${id.trim()}"
-
-    deploymentUnit = 'rtar'
     if (distArtifactId == 'rtar-bin') {
+
+        withBuildCred {
+            println 'Получаем файл controller-build-tools'
+
+            sh(script: "curl -D- -k  --user '${USER}:${PASSWORD}' ${nexus_ci}/ru/sbt/synapse/controller-build-tools/${ctrlBuildToolsVersion}/controller-build-tools-${ctrlBuildToolsVersion}.tar.gz  --output controller-build-tools.tar.gz")
+        }
+
+        buildArgs = "--build-arg BASE_IMAGE=${argBuildImage} --build-arg VERSION=${version} --build-arg COMMIT=${commit}" +
+                    " --build-arg BRANCH=${app.branch} --build-arg CONTROLLER_TOOLS_VERSION=v${ctrlBuildToolsVersion}"        
+
+        skipTests = buildEnvs['SKIP_TESTS'] == 'true'
+
+        if (skipTests) {
+            buildArgs += ' --build-arg BUILD_CMD=build-no-vet'
+        } else {
+            runTests(prInfo, buildEnvs, argBuildImage)
+        }
+        dockerImageName = 'build-img'
+
+
+        sh "docker build ${buildArgs} --network host --progress=plain -f DockerfileBuild ./  -t $dockerImageName"
+        id = sh(script: "docker create $dockerImageName sh", returnStdout: true)
+        sh "docker cp ${id.trim()}:/go/src/app/bin/manager ./manager"
+        sh "docker rm -v ${id.trim()}"
+
+        deploymentUnit = 'rtar'
+
         distr.addDockerItems("$deploymentUnit", 'Dockerfile')
         distr.addBH('manager')
     }
