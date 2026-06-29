@@ -76,12 +76,11 @@ config:
 
 leaderElect: false
 
-healthProbeAddr: ":8081"
+healthProbeAddr: 8081
 metricsAddr: "0"
 
 mcp:
   port: 8090
-  addr: ":8090"
   service:
     enabled: true
     type: ClusterIP
@@ -161,10 +160,9 @@ istio:
 | `config.watchNamespaces` | Список namespace, где RTAR читает `AgentEntry` и `AgentEntryAccessRuleSlice`. Чарт создаёт `Role` и `RoleBinding` в каждом namespace из списка. |
 | `config.logLevel` | Уровень логирования приложения: `trace`, `debug`, `info`, `warn`, `error`. |
 | `leaderElect` | Включает leader election controller-runtime. Нужен при нескольких репликах. |
-| `healthProbeAddr` | Адрес health/readiness endpoints внутри pod. В Deployment probes используют порт `8081`. |
+| `healthProbeAddr` | Порт health/readiness endpoints внутри pod (integer). Шаблон автоматически добавляет `:` при передачи в `--health-probe-bind-address`. |
 | `metricsAddr` | Адрес metrics endpoint. Значение `"0"` отключает metrics server. |
-| `mcp.port` | Порт контейнера и Kubernetes Service для MCP server. |
-| `mcp.addr` | Адрес, который записывается в конфиг RTAR как `mcpAddr`, например `":8090"`. |
+| `mcp.port` | Порт контейнера, Kubernetes Service и mcpAddr для MCP server (integer). Шаблон автоматически формирует `:port` для `mcpAddr`. |
 | `mcp.service` | Управляет созданием Service для MCP server: `enabled`, `type`, `annotations`. |
 | `resources` | CPU и memory requests/limits для основного контейнера RTAR. |
 | `securityContext`, `podSecurityContext` | Security context контейнера и pod. По умолчанию компонент запускается non-root. |
@@ -368,7 +366,7 @@ spec:
 
 ## MCP API компонента
 
-MCP server доступен по HTTP endpoint `/mcp` на адресе из `mcp.addr`. В Helm-чарте Service по умолчанию называется:
+MCP server доступен по HTTP endpoint `/mcp` на порту из `mcp.port`. В Helm-чарте Service по умолчанию называется:
 
 ```text
 runtime-agent-registry-mcp-service
