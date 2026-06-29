@@ -29,7 +29,7 @@ metricsAddr: "0"
 
 # MCP сервер
 mcp:
-  port: 8090 # используется для containerPort, Service, mcpAddr в ConfigMap
+  port: 8090 # используется для containerPort, Service, mcpPort в ConfigMap
   service:
     enabled: true
     type: ClusterIP

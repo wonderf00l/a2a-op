@@ -140,7 +140,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 65535,
-          "description": "Порт MCP сервера — используется для containerPort, Service, mcpAddr в ConfigMap"
+          "description": "Порт MCP сервера — используется для containerPort, Service, mcpPort в ConfigMap"
         },
         "service": {
           "type": "object",
