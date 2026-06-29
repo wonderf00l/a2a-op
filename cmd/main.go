@@ -68,7 +68,6 @@ func main() {
 	var metricsCertPath, metricsCertName, metricsCertKey string
 	var webhookCertPath, webhookCertName, webhookCertKey string
 	var enableLeaderElection bool
-	var probeAddr string
 	var secureMetrics bool
 	var enableHTTP2 bool
 	var configPath string
@@ -79,7 +78,6 @@ func main() {
 	flag.StringVar(&configPath, "config", "", "Путь к файлу конфигурации (YAML или JSON)")
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
-	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false,
 		"Enable leader election for controller manager. "+
 			"Enabling this will ensure there is only one active controller manager.")
@@ -187,7 +185,7 @@ func main() {
 		Scheme:                 scheme,
 		Metrics:                metricsServerOptions,
 		WebhookServer:          webhookServer,
-		HealthProbeBindAddress: probeAddr,
+		HealthProbeBindAddress: fmt.Sprintf(":%d", cfg.HealthPort),
 		LeaderElection:         enableLeaderElection,
 		LeaderElectionID:       "86b17960.ai.synapse.sber",
 		Cache:                  cache.Options{DefaultNamespaces: cacheNamespaces},

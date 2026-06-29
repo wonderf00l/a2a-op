@@ -37,7 +37,6 @@ spec:
         - /manager
         args:
         - --config=/etc/runtime-agent-registry/config.yaml
-        - --health-probe-bind-address=:{{ .Values.healthProbeAddr }}
         - --metrics-bind-address={{ .Values.metricsAddr }}
         {{- if .Values.leaderElect }}
         - --leader-elect
@@ -62,13 +61,13 @@ spec:
         livenessProbe:
           httpGet:
             path: /healthz
-            port: 8081
+            port: {{ .Values.healthPort }}
           initialDelaySeconds: 15
           periodSeconds: 20
         readinessProbe:
           httpGet:
             path: /readyz
-            port: 8081
+            port: {{ .Values.healthPort }}
           initialDelaySeconds: 5
           periodSeconds: 10
         resources:

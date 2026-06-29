@@ -122,10 +122,11 @@
         }
       }
     },
-    "healthProbeAddr": {
+    "healthPort": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 65535
+      "maximum": 65535,
+      "description": "Порт health/readiness endpoints внутри pod"
     },
     "metricsAddr": {
       "type": "string",

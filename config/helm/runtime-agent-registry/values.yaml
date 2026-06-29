@@ -23,8 +23,8 @@ config:
 # Включить leader election (нужен при replicaCount > 1)
 leaderElect: false
 
-# Адреса служебных endpoints (передаются как CLI-аргументы)
-healthProbeAddr: 8081
+# Порты служебных endpoints
+healthPort: 8081
 metricsAddr: "0"
 
 # MCP сервер
