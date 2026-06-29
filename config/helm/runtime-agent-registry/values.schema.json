@@ -123,8 +123,9 @@
       }
     },
     "healthProbeAddr": {
-      "type": "string",
-      "minLength": 1
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
     },
     "metricsAddr": {
       "type": "string",
@@ -138,12 +139,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 65535,
-          "description": "Порт MCP сервера — используется для containerPort и Service"
-        },
-        "addr": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Адрес MCP сервера для Go-конфига (mcpAddr), например \":8090\""
+          "description": "Порт MCP сервера — используется для containerPort, Service, mcpAddr в ConfigMap"
         },
         "service": {
           "type": "object",

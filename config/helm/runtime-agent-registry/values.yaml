@@ -24,13 +24,12 @@ config:
 leaderElect: false
 
 # Адреса служебных endpoints (передаются как CLI-аргументы)
-healthProbeAddr: ":8081"
+healthProbeAddr: 8081
 metricsAddr: "0"
 
 # MCP сервер
 mcp:
-  port: 8090
-  addr: ":8090" # адрес для Go-конфига (mcpAddr); port используется для containerPort и Service
+  port: 8090 # используется для containerPort, Service, mcpAddr в ConfigMap
   service:
     enabled: true
     type: ClusterIP
