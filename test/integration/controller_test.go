@@ -17,6 +17,8 @@ limitations under the License.
 package integration_test
 
 import (
+	"fmt"
+	"sync"
 	"context"
 	"os"
 	"path/filepath"
@@ -325,6 +327,121 @@ var _ = Describe("AgentEntry Controller Integration", func() {
 			By("verifying the resource is deleted from k8s")
 			err = k8sClient.Get(ctx, typeNamespacedName, &v1alpha2.AgentEntryAccessRuleSlice{})
 			Expect(errors.IsNotFound(err)).To(BeTrue())
+		})
+	})
+})
+
+// MockRepository — мок-репозиторий для тестирования ошибок
+type MockRepository struct {
+	shouldFailUpsert bool
+	shouldFailDelete bool
+	upsertError      error
+	deleteError      error
+	data             map[string]v1alpha2.AgentEntry
+	lock             sync.RWMutex
+}
+
+func NewMockRepository() *MockRepository {
+	return &MockRepository{
+		data: make(map[string]v1alpha2.AgentEntry),
+	}
+}
+
+func (m *MockRepository) Get(_ context.Context, key agententry.EntryKey) (v1alpha2.AgentEntry, bool, error) {
+	m.lock.RLock()
+	defer m.lock.RUnlock()
+
+	for _, obj := range m.data {
+		if obj.Spec.AgentId == key.AgentId && obj.Spec.Protocol == key.Protocol && obj.Spec.AgentVersion == key.Version {
+			return obj, true, nil
+		}
+	}
+	return v1alpha2.AgentEntry{}, false, nil
+}
+
+func (m *MockRepository) List(_ context.Context) ([]v1alpha2.AgentEntry, error) {
+	m.lock.RLock()
+	defer m.lock.RUnlock()
+
+	result := make([]v1alpha2.AgentEntry, 0, len(m.data))
+	for _, obj := range m.data {
+		result = append(result, obj)
+	}
+	return result, nil
+}
+
+func (m *MockRepository) Upsert(_ context.Context, key string, entry v1alpha2.AgentEntry) error {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+
+	if m.shouldFailUpsert {
+		return m.upsertError
+	}
+
+	m.data[key] = entry
+	return nil
+}
+
+func (m *MockRepository) Delete(_ context.Context, key string) error {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+
+	if m.shouldFailDelete {
+		return m.deleteError
+	}
+
+	delete(m.data, key)
+	return nil
+}
+
+var _ = Describe("AgentEntry Controller Negative Tests", func() {
+	Context("When reconciliation fails", func() {
+		const resourceName = "test-agent-failure"
+
+		typeNamespacedName := types.NamespacedName{
+			Name:      resourceName,
+			Namespace: "default",
+		}
+
+		ctx := context.Background()
+		logger := zerolog.Nop()
+
+		It("should handle errors when upsert fails", func() {
+			By("creating the AgentEntry resource")
+			agentEntry := &v1alpha2.AgentEntry{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      resourceName,
+					Namespace: "default",
+				},
+				Spec: v1alpha2.AgentEntrySpec{
+					Name:         "Test Agent",
+					Description:  "Test agent",
+					AgentId:      "test-agent-fail",
+					AgentVersion: "1.0.0",
+					Protocol:     "A2A",
+					Transport: v1alpha2.AgentEntryTransport{
+						Type:     "REST",
+						Host:     "test.local",
+						Port:     8080,
+					},
+					AgentCard: `{"name":"test"}`,
+				},
+			}
+
+			err := k8sClient.Create(ctx, agentEntry)
+			Expect(err).NotTo(HaveOccurred())
+
+			By("reconciling the resource using the controller with mock repo that returns error on upsert")
+			mockRepo := NewMockRepository()
+			mockRepo.shouldFailUpsert = true
+			mockRepo.upsertError = fmt.Errorf("mock upsert error")
+
+			controllerReconciler := controller.NewAgentEntryReconciler(k8sClient, logger, mockRepo)
+
+			_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{
+				NamespacedName: typeNamespacedName,
+			})
+			Expect(err).To(HaveOccurred())
 		})
 	})
 })
