@@ -1,12 +1,9 @@
-{{- range .Values.config.watchNamespaces }}
----
 apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
+kind: ClusterRole
 metadata:
-  name: {{ include "runtime-agent-registry.fullname" $ }}
-  namespace: {{ . }}
+  name: {{ include "runtime-agent-registry.fullname" . }}
   labels:
-    {{- include "runtime-agent-registry.labels" $ | nindent 4 }}
+    {{- include "runtime-agent-registry.labels" . | nindent 4 }}
 rules:
 - apiGroups:
   - ai.synapse.sber
@@ -24,4 +21,3 @@ rules:
   - agententryaccessruleslices/status
   verbs:
   - update
-{{- end }}
