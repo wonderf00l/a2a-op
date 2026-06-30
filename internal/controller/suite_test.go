@@ -117,7 +117,38 @@ func getFirstFoundEnvTestBinaryDir() string {
 	return ""
 }
 
+func createValidAgentEntry(name, agentID string) *v1alpha2.AgentEntry {
+	return &v1alpha2.AgentEntry{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: "default",
+		},
+		Spec: v1alpha2.AgentEntrySpec{
+			Name:         "Test Agent",
+			Description:  "Test agent description",
+			AgentId:      agentID,
+			AgentVersion: "1.0.0",
+			Protocol:     "A2A",
+			Transport: v1alpha2.AgentEntryTransport{
+				Type: "REST",
+				Host: "test.local",
+				Port: 8080,
+			},
+			AgentCard: `{"name":"test"}`,
+		},
+	}
+}
+
 var _ = Describe("AgentEntry Controller Integration", func() {
+	var (
+		ctx    context.Context
+		logger zerolog.Logger
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		logger = zerolog.Nop()
+	})
 	Context("When reconciling AgentEntry resources", func() {
 		const (
 			resourceName = "test-agent-integration"
@@ -327,19 +358,60 @@ var _ = Describe("AgentEntry Controller Integration", func() {
 			err = k8sClient.Get(ctx, typeNamespacedName, &v1alpha2.AgentEntryAccessRuleSlice{})
 			Expect(errors.IsNotFound(err)).To(BeTrue())
 		})
-	})
-})
 
-var _ = Describe("AgentEntry Controller", func() {
-	// Общие переменные для контекста и логирования внутри этого Describe
-	var (
-		ctx    context.Context
-		logger zerolog.Logger
-	)
+		It("should handle DeletionTimestamp and clean up repository", func() {
+			By("creating the AgentEntryAccessRuleSlice resource WITH finalizer")
+			ruleSliceName := "test-access-rule-deletion"
+			typeNamespacedName := types.NamespacedName{
+				Name:      ruleSliceName,
+				Namespace: "default",
+			}
 
-	BeforeEach(func() {
-		ctx = context.Background()
-		logger = zerolog.Nop()
+			ruleSlice := &v1alpha2.AgentEntryAccessRuleSlice{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      ruleSliceName,
+					Namespace: "default",
+				},
+				Spec: v1alpha2.AgentEntryAccessRuleSliceSpec{
+					Rules: []v1alpha2.AccessRule{
+						{
+							AgentEntry: v1alpha2.AccessRuleAgentEntry{
+								AgentId:      "test-agent",
+								AgentVersion: "1.0.0",
+								Protocol:     "A2A",
+							},
+							AccessList: []string{"CI11111111"},
+						},
+					},
+				},
+			}
+			ruleSlice.Finalizers = []string{"example.com/Test"}
+			Expect(k8sClient.Create(ctx, ruleSlice)).To(Succeed())
+
+			By("reconciling the resource initially to ensure it is in the repository")
+			ruleRepo := accessrule.NewMemoryCache()
+			ruleController := NewAgentEntryAccessRuleSliceReconciler(k8sClient, logger, ruleRepo)
+
+			_, err := ruleController.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("deleting the resource via k8s API (this sets DeletionTimestamp)")
+			Expect(k8sClient.Delete(ctx, ruleSlice)).To(Succeed())
+
+			By("reconciling after Delete to trigger cleanup logic in controller")
+			_, err = ruleController.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("verifying the resource is deleted from repository")
+			rules, err := ruleRepo.List(ctx)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(rules).To(HaveLen(0))
+
+			By("verifying the finalizer was removed and object is fully gone from K8s")
+			var fetchedSlice v1alpha2.AgentEntryAccessRuleSlice
+			err = k8sClient.Get(ctx, typeNamespacedName, &fetchedSlice)
+			Expect(errors.IsNotFound(err)).To(BeFalse(), "Expected AgentEntryAccessRuleSlice to be fully deleted from K8s")
+		})
 	})
 
 	Context("When reconciliation fails", func() {
@@ -408,28 +480,6 @@ var _ = Describe("AgentEntry Controller", func() {
 		})
 	})
 })
-
-func createValidAgentEntry(name, agentID string) *v1alpha2.AgentEntry {
-	return &v1alpha2.AgentEntry{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: "default",
-		},
-		Spec: v1alpha2.AgentEntrySpec{
-			Name:         "Test Agent",
-			Description:  "Test agent description",
-			AgentId:      agentID,
-			AgentVersion: "1.0.0",
-			Protocol:     "A2A",
-			Transport: v1alpha2.AgentEntryTransport{
-				Type: "REST",
-				Host: "test.local",
-				Port: 8080,
-			},
-			AgentCard: `{"name":"test"}`,
-		},
-	}
-}
 
 // MockRepository — мок-репозиторий для тестирования ошибок
 type MockRepository struct {
