@@ -115,9 +115,6 @@ var _ = Describe("AgentEntryAccessRuleSlice Controllers Integration", func() {
 			version      = "1.0.0"
 		)
 
-		ctx := context.Background()
-		logger := zerolog.Nop()
-
 		It("should successfully create, reconcile, update, and delete AgentEntryAccessRuleSlice", func() {
 			By("creating the AgentEntryAccessRuleSlice resource")
 			ruleSliceName := "test-access-rule-slice"

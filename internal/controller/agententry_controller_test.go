@@ -122,9 +122,6 @@ var _ = Describe("AgentEntry Controller", func() {
 				Namespace: "default",
 			}
 
-			ctx := context.Background()
-			logger := zerolog.Nop()
-
 			It("should successfully create, reconcile, update, and delete AgentEntry", func() {
 				By("creating the AgentEntry resource")
 				agentEntry := &v1alpha2.AgentEntry{
