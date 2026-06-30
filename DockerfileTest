@@ -13,6 +13,7 @@ WORKDIR /go/src/app
 COPY . .
 
 ADD controller-build-tools.tar.gz .
+RUN ls /bin -o
 
 ARG BUILD_MODE=vendor
 ARG CONTROLLER_TOOLS_VERSION=v0.20.1
