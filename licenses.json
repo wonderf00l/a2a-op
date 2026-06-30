@@ -1,5 +1,15 @@
 {
 	"components": [
+        {
+          "purl": "pkg:maven/sbt_PROD.CI90000087_asgtmq.rtar-bin@1.1.0",
+          "licenses": [
+            {
+              "license": {
+                "name": "SberTech property"
+              }
+            }
+          ]
+        },
 		{
 			"purl": "pkg:golang/github.com/go-logr/zerologr@1.2.3",
 			"licenses": [
