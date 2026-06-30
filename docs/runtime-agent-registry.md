@@ -99,8 +99,8 @@ securityContext:
     drop:
       - ALL
   privileged: false
-  runAsUser: 13337
-  runAsGroup: 13337
+  runAsUser: 10001
+  runAsGroup: 10001
   runAsNonRoot: true
   readOnlyRootFilesystem: false
   allowPrivilegeEscalation: false
@@ -111,7 +111,7 @@ podSecurityContext:
   runAsNonRoot: true
   seccompProfile:
     type: RuntimeDefault
-  fsGroup: 13337
+  fsGroup: 10001
 
 podAnnotations:
   sidecar.istio.io/inject: "true"
