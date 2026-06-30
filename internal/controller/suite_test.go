@@ -359,6 +359,122 @@ var _ = Describe("AgentEntry Controller Integration", func() {
 			Expect(errors.IsNotFound(err)).To(BeTrue())
 		})
 
+		It("should update ObservedGeneration and clear Message on successful update", func() {
+			By("creating the AgentEntryAccessRuleSlice resource")
+			ruleSliceName := "test-access-rule-gen"
+			typeNamespacedName := types.NamespacedName{
+				Name:      ruleSliceName,
+				Namespace: "default",
+			}
+
+			ruleSlice := &v1alpha2.AgentEntryAccessRuleSlice{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      ruleSliceName,
+					Namespace: "default",
+				},
+				Spec: v1alpha2.AgentEntryAccessRuleSliceSpec{
+					Rules: []v1alpha2.AccessRule{
+						{
+							AgentEntry: v1alpha2.AccessRuleAgentEntry{
+								AgentId:      "test-agent-access-gen",
+								AgentVersion: "1.0.0",
+								Protocol:     "A2A",
+							},
+							AccessList: []string{"CI11111111"},
+						},
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, ruleSlice)).To(Succeed())
+
+			By("reconciling to establish initial state")
+			ruleRepo := accessrule.NewMemoryCache()
+			ruleController := NewAgentEntryAccessRuleSliceReconciler(k8sClient, logger, ruleRepo)
+
+			_, err := ruleController.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			var updatedSlice v1alpha2.AgentEntryAccessRuleSlice
+			err = k8sClient.Get(ctx, typeNamespacedName, &updatedSlice)
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(updatedSlice.Status.Phase).To(Equal(v1alpha2.AccessRuleSlicePhaseStored))
+			Expect(updatedSlice.Status.ObservedGeneration).To(Equal(updatedSlice.Generation))
+
+			By("updating the resource to bump generation")
+			updatedSlice.Spec.Rules = append(updatedSlice.Spec.Rules, v1alpha2.AccessRule{
+				AgentEntry: v1alpha2.AccessRuleAgentEntry{
+					AgentId:      "test-agent-access-gen-2",
+					Protocol:     "ACP",
+					AgentVersion: "2.0.0",
+				},
+				AccessList: []string{"CI22222222"},
+			})
+			Expect(k8sClient.Update(ctx, &updatedSlice)).To(Succeed())
+
+			By("reconciling after update to verify ObservedGeneration is updated")
+			_, err = ruleController.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).NotTo(HaveOccurred())
+
+			err = k8sClient.Get(ctx, typeNamespacedName, &updatedSlice)
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(updatedSlice.Status.Phase).To(Equal(v1alpha2.AccessRuleSlicePhaseStored))
+			Expect(updatedSlice.Status.ObservedGeneration).To(Equal(updatedSlice.Generation))
+			Expect(updatedSlice.Status.Message).To(BeEmpty())
+		})
+
+		It("should set Phase to Failed and include error Message on upsert failure", func() {
+			By("creating the AgentEntryAccessRuleSlice resource")
+			ruleSliceName := "test-access-rule-fail-status"
+			typeNamespacedName := types.NamespacedName{
+				Name:      ruleSliceName,
+				Namespace: "default",
+			}
+
+			ruleSlice := &v1alpha2.AgentEntryAccessRuleSlice{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      ruleSliceName,
+					Namespace: "default",
+				},
+				Spec: v1alpha2.AgentEntryAccessRuleSliceSpec{
+					Rules: []v1alpha2.AccessRule{
+						{
+							AgentEntry: v1alpha2.AccessRuleAgentEntry{
+								AgentId:      "test-agent-access-fail",
+								AgentVersion: "1.0.0",
+								Protocol:     "A2A",
+							},
+							AccessList: []string{"CI11111111"},
+						},
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, ruleSlice)).To(Succeed())
+
+			By("reconciling with mock repo that fails on upsert")
+			mockRepo := NewMockAccessRuleRepository()
+			mockRepo.shouldFailUpsert = true
+			mockRepo.upsertError = fmt.Errorf("mock access rule upsert error for status test")
+
+			ruleController := NewAgentEntryAccessRuleSliceReconciler(k8sClient, logger, mockRepo)
+
+			_, err := ruleController.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			Expect(err).To(HaveOccurred())
+
+			var failedSlice v1alpha2.AgentEntryAccessRuleSlice
+			Eventually(func() v1alpha2.AccessRuleSlicePhase {
+				err := k8sClient.Get(ctx, typeNamespacedName, &failedSlice)
+				if err != nil {
+					return ""
+				}
+				return failedSlice.Status.Phase
+			}, time.Second*10, time.Millisecond*250).Should(Equal(v1alpha2.AccessRuleSlicePhaseFailed))
+
+			Expect(failedSlice.Status.Message).To(ContainSubstring("mock access rule upsert error for status test"))
+			Expect(failedSlice.Status.ObservedGeneration).To(Equal(failedSlice.Generation))
+		})
+
 		It("should handle DeletionTimestamp and clean up repository", func() {
 			By("creating the AgentEntryAccessRuleSlice resource WITH finalizer")
 			ruleSliceName := "test-access-rule-deletion"
@@ -512,6 +628,73 @@ var _ = Describe("AgentEntry Controller Integration", func() {
 			var fetchedAgent v1alpha2.AgentEntry
 			err = k8sClient.Get(ctx, typeNamespacedName, &fetchedAgent)
 			Expect(errors.IsNotFound(err)).To(BeFalse(), "Expected AgentEntry to be fully deleted from K8s")
+		})
+
+		It("should update ObservedGeneration and clear Message on successful update", func() {
+			By("creating the AgentEntry resource")
+			agentEntry := createValidAgentEntry("test-agent-gen", "test-agent-gen-id")
+			Expect(k8sClient.Create(ctx, agentEntry)).To(Succeed())
+
+			By("reconciling the resource to establish initial state")
+			repo := agententry.NewMemoryCache()
+			controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, repo)
+
+			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "test-agent-gen", Namespace: "default"}})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("fetching the updated resource to get observed generation")
+			var updatedAgent v1alpha2.AgentEntry
+			err = k8sClient.Get(ctx, types.NamespacedName{Name: "test-agent-gen", Namespace: "default"}, &updatedAgent)
+			Expect(err).NotTo(HaveOccurred())
+
+			By("verifying Phase is Stored")
+			Expect(updatedAgent.Status.Phase).To(Equal(v1alpha2.AgentEntryPhaseStored))
+
+			By("verifying ObservedGeneration is set to Generation")
+			Expect(updatedAgent.Status.ObservedGeneration).To(Equal(updatedAgent.Generation))
+
+			By("updating the resource to bump generation")
+			updatedAgent.Spec.Description = "Updated description for generation test"
+			Expect(k8sClient.Update(ctx, &updatedAgent)).To(Succeed())
+
+			By("reconciling after update to verify ObservedGeneration is updated")
+			_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "test-agent-gen", Namespace: "default"}})
+			Expect(err).NotTo(HaveOccurred())
+
+			err = k8sClient.Get(ctx, types.NamespacedName{Name: "test-agent-gen", Namespace: "default"}, &updatedAgent)
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(updatedAgent.Status.Phase).To(Equal(v1alpha2.AgentEntryPhaseStored))
+			Expect(updatedAgent.Status.ObservedGeneration).To(Equal(updatedAgent.Generation))
+			Expect(updatedAgent.Status.Message).To(BeEmpty())
+		})
+
+		It("should set Phase to Failed and include error Message on upsert failure", func() {
+			By("creating the AgentEntry resource")
+			agentEntry := createValidAgentEntry("test-agent-fail-status", "test-agent-fail-status-id")
+			Expect(k8sClient.Create(ctx, agentEntry)).To(Succeed())
+
+			By("reconciling with mock repo that fails on upsert")
+			mockRepo := NewMockAgentEntryRepository()
+			mockRepo.shouldFailUpsert = true
+			mockRepo.upsertError = fmt.Errorf("mock upsert error for status test")
+
+			controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, mockRepo)
+
+			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "test-agent-fail-status", Namespace: "default"}})
+			Expect(err).To(HaveOccurred())
+
+			var failedAgent v1alpha2.AgentEntry
+			Eventually(func() v1alpha2.AgentEntryPhase {
+				err := k8sClient.Get(ctx, types.NamespacedName{Name: "test-agent-fail-status", Namespace: "default"}, &failedAgent)
+				if err != nil {
+					return ""
+				}
+				return failedAgent.Status.Phase
+			}, time.Second*10, time.Millisecond*250).Should(Equal(v1alpha2.AgentEntryPhaseFailed))
+
+			Expect(failedAgent.Status.Message).To(ContainSubstring("mock upsert error for status test"))
+			Expect(failedAgent.Status.ObservedGeneration).To(Equal(failedAgent.Generation))
 		})
 	})
 })
