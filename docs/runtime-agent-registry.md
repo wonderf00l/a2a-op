@@ -158,7 +158,7 @@ istio:
 | `registry_path_istio`, `sha256_istio` | Образ `istio-proxy` для egress gateway, если в чарте включён Istio egress. |
 | `replicaCount` | Количество pod RTAR. Для значения больше `1` включайте `leaderElect: true`. |
 | `serviceAccount` | Управляет созданием ServiceAccount и его annotations. Если `create: false`, используется указанный `name` или `default`. |
-| `config.watchNamespaces` | Список namespace, где RTAR читает `AgentEntry` и `AgentEntryAccessRuleSlice`. Чарт создаёт `Role` и `RoleBinding` в каждом namespace из списка. |
+| `config.watchNamespaces` | Список namespace, где RTAR читает `AgentEntry` и `AgentEntryAccessRuleSlice`. Чарт создаёт `ClusterRole` и `ClusterRoleBinding` для доступа к CRD во всех namespace. |
 | `config.logLevel` | Уровень логирования приложения: `trace`, `debug`, `info`, `warn`, `error`. |
 | `leaderElect` | Включает leader election controller-runtime. Нужен при нескольких репликах. |
 | `healthProbeAddr` | Адрес health/readiness endpoints внутри pod. В Deployment probes используют порт `8081`. |
