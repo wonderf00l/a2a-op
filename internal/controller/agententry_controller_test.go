@@ -248,7 +248,6 @@ var _ = Describe("AgentEntry Controller", func() {
 			It("should handle DeletionTimestamp and clean up repository AgentEntry", func() {
 				By("creating the AgentEntry resource WITH finalizer")
 				agentEntry := createValidAgentEntry(resourceName, "test-agent-del")
-				// 🔑 ПРАВИЛЬНО: добавляем финализатор, чтобы объект не исчез сразу при удалении
 				agentEntry.Finalizers = []string{"example.com/Test"}
 				Expect(k8sClient.Create(ctx, agentEntry)).To(Succeed())
 
@@ -260,7 +259,6 @@ var _ = Describe("AgentEntry Controller", func() {
 				Expect(err).NotTo(HaveOccurred())
 
 				By("deleting the resource via k8s API (this sets DeletionTimestamp)")
-				// Теперь K8s не удалит объект, а выставит DeletionTimestamp и статус Terminating
 				Expect(k8sClient.Delete(ctx, agentEntry)).To(Succeed())
 
 				By("reconciling after Delete to trigger cleanup logic in controller")
@@ -278,8 +276,6 @@ var _ = Describe("AgentEntry Controller", func() {
 				Expect(found).To(BeFalse(), "Expected agent to be removed from repo")
 
 				By("verifying the finalizer was removed and object is fully gone from K8s")
-				// Контроллер после очистки репозитория должен убрать финализатор.
-				// Проверяем, что объект действительно удалился из K8s API.
 				var fetchedAgent v1alpha2.AgentEntry
 				err = k8sClient.Get(ctx, typeNamespacedName, &fetchedAgent)
 				Expect(errors.IsNotFound(err)).To(BeFalse(), "Expected AgentEntry to be fully deleted from K8s")
