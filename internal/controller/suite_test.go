@@ -415,22 +415,57 @@ var _ = Describe("AgentEntry Controller Integration", func() {
 	})
 
 	Context("When reconciliation fails", func() {
-		const resourceName = "test-agent-failure"
-		typeNamespacedName := types.NamespacedName{Name: resourceName, Namespace: "default"}
+		const (
+			agentEntryResourceName = "test-agent-failure"
+			accessRuleResourceName = "test-access-rule-failure"
+		)
 
-		It("should handle errors when upsert fails", func() {
+		It("should handle errors when upsert fails for AgentEntry", func() {
 			By("creating the AgentEntry resource")
-			agentEntry := createValidAgentEntry(resourceName, "test-agent-fail")
+			agentEntry := createValidAgentEntry(agentEntryResourceName, "test-agent-fail")
 			Expect(k8sClient.Create(ctx, agentEntry)).To(Succeed())
 
 			By("reconciling the resource using the controller with mock repo that returns error on upsert")
-			mockRepo := NewMockRepository()
+			mockRepo := NewMockAgentEntryRepository()
 			mockRepo.shouldFailUpsert = true
 			mockRepo.upsertError = fmt.Errorf("mock upsert error")
 
 			controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, mockRepo)
 
-			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
+			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: agentEntryResourceName, Namespace: "default"}})
+			Expect(err).To(HaveOccurred())
+		})
+
+		It("should handle errors when upsert fails for AgentEntryAccessRuleSlice", func() {
+			By("creating the AgentEntryAccessRuleSlice resource")
+			ruleSlice := &v1alpha2.AgentEntryAccessRuleSlice{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      accessRuleResourceName,
+					Namespace: "default",
+				},
+				Spec: v1alpha2.AgentEntryAccessRuleSliceSpec{
+					Rules: []v1alpha2.AccessRule{
+						{
+							AgentEntry: v1alpha2.AccessRuleAgentEntry{
+								AgentId:      "test-agent",
+								AgentVersion: "1.0.0",
+								Protocol:     "A2A",
+							},
+							AccessList: []string{"CI11111111"},
+						},
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, ruleSlice)).To(Succeed())
+
+			By("reconciling the resource using the controller with mock repo that returns error on upsert")
+			mockRepo := NewMockAccessRuleRepository()
+			mockRepo.shouldFailUpsert = true
+			mockRepo.upsertError = fmt.Errorf("mock upsert error")
+
+			ruleController := NewAgentEntryAccessRuleSliceReconciler(k8sClient, logger, mockRepo)
+
+			_, err := ruleController.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: accessRuleResourceName, Namespace: "default"}})
 			Expect(err).To(HaveOccurred())
 		})
 	})
@@ -481,8 +516,8 @@ var _ = Describe("AgentEntry Controller Integration", func() {
 	})
 })
 
-// MockRepository — мок-репозиторий для тестирования ошибок
-type MockRepository struct {
+// MockAgentEntryRepository — мок для AgentEntry (KRead=EntryKey, KWrite=string, T=AgentEntry)
+type MockAgentEntryRepository struct {
 	shouldFailUpsert bool
 	shouldFailDelete bool
 	upsertError      error
@@ -491,13 +526,29 @@ type MockRepository struct {
 	lock             sync.RWMutex
 }
 
-func NewMockRepository() *MockRepository {
-	return &MockRepository{
+func NewMockAgentEntryRepository() *MockAgentEntryRepository {
+	return &MockAgentEntryRepository{
 		data: make(map[string]v1alpha2.AgentEntry),
 	}
 }
 
-func (m *MockRepository) Get(_ context.Context, key agententry.EntryKey) (v1alpha2.AgentEntry, bool, error) {
+// MockAccessRuleRepository — мок для AgentEntryAccessRuleSlice (KRead=string, KWrite=string, T=AccessRuleSlice)
+type MockAccessRuleRepository struct {
+	shouldFailUpsert bool
+	shouldFailDelete bool
+	upsertError      error
+	deleteError      error
+	data             map[string]v1alpha2.AgentEntryAccessRuleSlice
+	lock             sync.RWMutex
+}
+
+func NewMockAccessRuleRepository() *MockAccessRuleRepository {
+	return &MockAccessRuleRepository{
+		data: make(map[string]v1alpha2.AgentEntryAccessRuleSlice),
+	}
+}
+
+func (m *MockAgentEntryRepository) Get(_ context.Context, key agententry.EntryKey) (v1alpha2.AgentEntry, bool, error) {
 	m.lock.RLock()
 	defer m.lock.RUnlock()
 
@@ -509,7 +560,7 @@ func (m *MockRepository) Get(_ context.Context, key agententry.EntryKey) (v1alph
 	return v1alpha2.AgentEntry{}, false, nil
 }
 
-func (m *MockRepository) List(_ context.Context) ([]v1alpha2.AgentEntry, error) {
+func (m *MockAgentEntryRepository) List(_ context.Context) ([]v1alpha2.AgentEntry, error) {
 	m.lock.RLock()
 	defer m.lock.RUnlock()
 
@@ -520,7 +571,7 @@ func (m *MockRepository) List(_ context.Context) ([]v1alpha2.AgentEntry, error) 
 	return result, nil
 }
 
-func (m *MockRepository) Upsert(_ context.Context, key string, entry v1alpha2.AgentEntry) error {
+func (m *MockAgentEntryRepository) Upsert(_ context.Context, key string, entry v1alpha2.AgentEntry) error {
 	m.lock.Lock()
 	defer m.lock.Unlock()
 
@@ -532,7 +583,50 @@ func (m *MockRepository) Upsert(_ context.Context, key string, entry v1alpha2.Ag
 	return nil
 }
 
-func (m *MockRepository) Delete(_ context.Context, key string) error {
+func (m *MockAgentEntryRepository) Delete(_ context.Context, key string) error {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+
+	if m.shouldFailDelete {
+		return m.deleteError
+	}
+
+	delete(m.data, key)
+	return nil
+}
+
+func (m *MockAccessRuleRepository) Get(_ context.Context, key string) (v1alpha2.AgentEntryAccessRuleSlice, bool, error) {
+	m.lock.RLock()
+	defer m.lock.RUnlock()
+
+	obj, exists := m.data[key]
+	return obj, exists, nil
+}
+
+func (m *MockAccessRuleRepository) List(_ context.Context) ([]v1alpha2.AgentEntryAccessRuleSlice, error) {
+	m.lock.RLock()
+	defer m.lock.RUnlock()
+
+	result := make([]v1alpha2.AgentEntryAccessRuleSlice, 0, len(m.data))
+	for _, obj := range m.data {
+		result = append(result, obj)
+	}
+	return result, nil
+}
+
+func (m *MockAccessRuleRepository) Upsert(_ context.Context, key string, entry v1alpha2.AgentEntryAccessRuleSlice) error {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+
+	if m.shouldFailUpsert {
+		return m.upsertError
+	}
+
+	m.data[key] = entry
+	return nil
+}
+
+func (m *MockAccessRuleRepository) Delete(_ context.Context, key string) error {
 	m.lock.Lock()
 	defer m.lock.Unlock()
 
