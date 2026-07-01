@@ -10,6 +10,27 @@
             }
           ]
         },
+        {
+          "purl": "pkg:golang/portal.works.prod.sbt/syndevt/runtime-agent-registry",
+          "licenses": [
+            {
+              "license": {
+                "name": "SberTech property"
+              }
+            }
+          ]
+        },
+        {
+          "purl": "pkg:pypi/codespell@2.4.1",
+          "licenses": [
+            {
+              "license": {
+                "name": "GPL-2.0-only",
+                "id:": "GPL-2.0-only"
+              }
+            }
+          ]
+        },
 		{
 			"purl": "pkg:golang/github.com/go-logr/zerologr@v1.2.3",
 			"licenses": [
