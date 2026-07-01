@@ -20,7 +20,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 
@@ -31,7 +30,6 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
-	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -131,126 +129,4 @@ func createValidAgentEntry(name, agentID string) *v1alpha2.AgentEntry {
 			AgentCard: `{"name":"test"}`,
 		},
 	}
-}
-
-// MockAgentEntryRepository — мок для AgentEntry (KRead=EntryKey, KWrite=string, T=AgentEntry)
-type MockAgentEntryRepository struct {
-	shouldFailUpsert bool
-	shouldFailDelete bool
-	upsertError      error
-	deleteError      error
-	data             map[string]v1alpha2.AgentEntry
-	lock             sync.RWMutex
-}
-
-func NewMockAgentEntryRepository() *MockAgentEntryRepository {
-	return &MockAgentEntryRepository{
-		data: make(map[string]v1alpha2.AgentEntry),
-	}
-}
-
-// MockAccessRuleRepository — мок для AgentEntryAccessRuleSlice (KRead=string, KWrite=string, T=AccessRuleSlice)
-type MockAccessRuleRepository struct {
-	shouldFailUpsert bool
-	shouldFailDelete bool
-	upsertError      error
-	deleteError      error
-	data             map[string]v1alpha2.AgentEntryAccessRuleSlice
-	lock             sync.RWMutex
-}
-
-func NewMockAccessRuleRepository() *MockAccessRuleRepository {
-	return &MockAccessRuleRepository{
-		data: make(map[string]v1alpha2.AgentEntryAccessRuleSlice),
-	}
-}
-
-func (m *MockAgentEntryRepository) Get(_ context.Context, key agententry.EntryKey) (v1alpha2.AgentEntry, bool, error) {
-	m.lock.RLock()
-	defer m.lock.RUnlock()
-
-	for _, obj := range m.data {
-		if obj.Spec.AgentId == key.AgentId && obj.Spec.Protocol == key.Protocol && obj.Spec.AgentVersion == key.Version {
-			return obj, true, nil
-		}
-	}
-	return v1alpha2.AgentEntry{}, false, nil
-}
-
-func (m *MockAgentEntryRepository) List(_ context.Context) ([]v1alpha2.AgentEntry, error) {
-	m.lock.RLock()
-	defer m.lock.RUnlock()
-
-	result := make([]v1alpha2.AgentEntry, 0, len(m.data))
-	for _, obj := range m.data {
-		result = append(result, obj)
-	}
-	return result, nil
-}
-
-func (m *MockAgentEntryRepository) Upsert(_ context.Context, key string, entry v1alpha2.AgentEntry) error {
-	m.lock.Lock()
-	defer m.lock.Unlock()
-
-	if m.shouldFailUpsert {
-		return m.upsertError
-	}
-
-	m.data[key] = entry
-	return nil
-}
-
-func (m *MockAgentEntryRepository) Delete(_ context.Context, key string) error {
-	m.lock.Lock()
-	defer m.lock.Unlock()
-
-	if m.shouldFailDelete {
-		return m.deleteError
-	}
-
-	delete(m.data, key)
-	return nil
-}
-
-func (m *MockAccessRuleRepository) Get(_ context.Context, key string) (v1alpha2.AgentEntryAccessRuleSlice, bool, error) {
-	m.lock.RLock()
-	defer m.lock.RUnlock()
-
-	obj, exists := m.data[key]
-	return obj, exists, nil
-}
-
-func (m *MockAccessRuleRepository) List(_ context.Context) ([]v1alpha2.AgentEntryAccessRuleSlice, error) {
-	m.lock.RLock()
-	defer m.lock.RUnlock()
-
-	result := make([]v1alpha2.AgentEntryAccessRuleSlice, 0, len(m.data))
-	for _, obj := range m.data {
-		result = append(result, obj)
-	}
-	return result, nil
-}
-
-func (m *MockAccessRuleRepository) Upsert(_ context.Context, key string, entry v1alpha2.AgentEntryAccessRuleSlice) error {
-	m.lock.Lock()
-	defer m.lock.Unlock()
-
-	if m.shouldFailUpsert {
-		return m.upsertError
-	}
-
-	m.data[key] = entry
-	return nil
-}
-
-func (m *MockAccessRuleRepository) Delete(_ context.Context, key string) error {
-	m.lock.Lock()
-	defer m.lock.Unlock()
-
-	if m.shouldFailDelete {
-		return m.deleteError
-	}
-
-	delete(m.data, key)
-	return nil
 }

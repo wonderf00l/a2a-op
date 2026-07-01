@@ -24,6 +24,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/rs/zerolog"
+	"go.uber.org/mock/gomock"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -32,6 +33,7 @@ import (
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule/mocks"
 )
 
 var _ = Describe("AgentEntryAccessRuleSlice Controller", func() {
@@ -245,9 +247,9 @@ var _ = Describe("AgentEntryAccessRuleSlice Controllers Integration", func() {
 			Expect(k8sClient.Create(ctx, ruleSlice)).To(Succeed())
 
 			By("reconciling the resource using the controller with mock repo that returns error on upsert")
-			mockRepo := NewMockAccessRuleRepository()
-			mockRepo.shouldFailUpsert = true
-			mockRepo.upsertError = fmt.Errorf("mock upsert error")
+			ctrl := gomock.NewController(GinkgoT())
+			mockRepo := mocks.NewMockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+			mockRepo.EXPECT().Upsert(gomock.Any(), gomock.Any(), gomock.Any()).Return(fmt.Errorf("mock upsert error"))
 
 			ruleController := NewAgentEntryAccessRuleSliceReconciler(k8sClient, logger, mockRepo)
 
@@ -353,9 +355,9 @@ var _ = Describe("AgentEntryAccessRuleSlice Controllers Integration", func() {
 			Expect(k8sClient.Create(ctx, ruleSlice)).To(Succeed())
 
 			By("reconciling with mock repo that fails on upsert")
-			mockRepo := NewMockAccessRuleRepository()
-			mockRepo.shouldFailUpsert = true
-			mockRepo.upsertError = fmt.Errorf("mock access rule upsert error for status test")
+			ctrl := gomock.NewController(GinkgoT())
+			mockRepo := mocks.NewMockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+			mockRepo.EXPECT().Upsert(gomock.Any(), gomock.Any(), gomock.Any()).Return(fmt.Errorf("mock access rule upsert error for status test"))
 
 			ruleController := NewAgentEntryAccessRuleSliceReconciler(k8sClient, logger, mockRepo)
 
