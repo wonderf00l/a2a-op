@@ -18,6 +18,7 @@ import (
 	rulemocks "portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule/mocks"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	agentmocks "portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry/mocks"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/pkg/threadsafe"
 )
 
 // ===== Unit tests: extractClientCN =====
@@ -122,6 +123,7 @@ func newTestServer(t *testing.T, srv *Server) (url, sessionID string) {
 	t.Helper()
 
 	ms := mcpserver.NewMCPServer("test", "1.0", mcpserver.WithHooks(&mcpserver.Hooks{}))
+	srv.registerInitializedHooks(ms)
 	registerResources(srv, ms)
 
 	ts := mcpserver.NewTestStreamableHTTPServer(ms)
@@ -144,7 +146,23 @@ func newTestServer(t *testing.T, srv *Server) (url, sessionID string) {
 	resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
-	return ts.URL, resp.Header.Get(mcpserver.HeaderKeySessionID)
+	sessionID = resp.Header.Get(mcpserver.HeaderKeySessionID)
+	require.NotEmpty(t, sessionID)
+
+	initNotif, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "notifications/initialized",
+	})
+	req, _ = http.NewRequest(http.MethodPost, ts.URL, bytes.NewBuffer(initNotif))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(mcpserver.HeaderKeySessionID, sessionID)
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	io.Copy(io.Discard, resp.Body) //nolint:errcheck
+	resp.Body.Close()
+	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+
+	return ts.URL, sessionID
 }
 
 // sendRPC отправляет JSON-RPC запрос с дополнительными заголовками и возвращает разобранный ответ.
@@ -298,9 +316,10 @@ func TestReadHandler(t *testing.T) {
 			tc.setupRules(mockRules)
 
 			srv := &Server{
-				agentsReader:  mockAgents,
-				accessChecker: NewAccessChecker(mockRules),
-				logger:        zerolog.Nop(),
+				agentsReader:        mockAgents,
+				accessChecker:       NewAccessChecker(mockRules),
+				logger:              zerolog.Nop(),
+				initializedSessions: threadsafe.NewMap[string, struct{}](),
 			}
 			url, sessionID := newTestServer(t, srv)
 
@@ -415,9 +434,10 @@ func TestListHandler(t *testing.T) {
 			tc.setupRules(mockRules)
 
 			srv := &Server{
-				agentsReader:  mockAgents,
-				accessChecker: NewAccessChecker(mockRules),
-				logger:        zerolog.Nop(),
+				agentsReader:        mockAgents,
+				accessChecker:       NewAccessChecker(mockRules),
+				logger:              zerolog.Nop(),
+				initializedSessions: threadsafe.NewMap[string, struct{}](),
 			}
 			url, sessionID := newTestServer(t, srv)
 
@@ -443,4 +463,151 @@ func TestListHandler(t *testing.T) {
 			require.ElementsMatch(t, tc.wantURIs, gotURIs)
 		})
 	}
+}
+
+// ===== Tests: initialized handshake enforcement =====
+
+func TestSessionNotInitialized_RejectsRequest(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mockAgents := agentmocks.NewMockReader[agententry.EntryKey, v1alpha2.AgentEntry](ctrl)
+	mockRules := rulemocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+
+	srv := &Server{
+		agentsReader:        mockAgents,
+		accessChecker:       NewAccessChecker(mockRules),
+		logger:              zerolog.Nop(),
+		initializedSessions: threadsafe.NewMap[string, struct{}](),
+	}
+
+	ms := mcpserver.NewMCPServer("test", "1.0", mcpserver.WithHooks(&mcpserver.Hooks{}))
+	srv.registerInitializedHooks(ms)
+	registerResources(srv, ms)
+
+	ts := mcpserver.NewTestStreamableHTTPServer(ms)
+	t.Cleanup(ts.Close)
+
+	initBody, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "initialize",
+		"params": map[string]any{
+			"protocolVersion": mcp.LATEST_PROTOCOL_VERSION,
+			"clientInfo":      map[string]any{"name": "test", "version": "1.0"},
+		},
+	})
+	req, _ := http.NewRequest(http.MethodPost, ts.URL, bytes.NewBuffer(initBody))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	sessionID := resp.Header.Get(mcpserver.HeaderKeySessionID)
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	require.NotEmpty(t, sessionID)
+
+	listBody, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      2,
+		"method":  "resources/list",
+		"params":  map[string]any{},
+	})
+	req, _ = http.NewRequest(http.MethodPost, ts.URL, bytes.NewBuffer(listBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(mcpserver.HeaderKeySessionID, sessionID)
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	var rpcResp rpcResponse
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	require.NoError(t, json.Unmarshal(bodyBytes, &rpcResp))
+	require.NotNil(t, rpcResp.Error, "expected error before initialized")
+}
+
+func TestSessionInitialized_AllowsRequest(t *testing.T) {
+	const (
+		clientCN = "CI11111111"
+		clientDN = "CN=CI11111111,O=TestOrg"
+	)
+
+	entry1 := v1alpha2.AgentEntry{
+		Spec: v1alpha2.AgentEntrySpec{Name: "agent-1", AgentId: "agent-1", Protocol: "A2A", AgentVersion: "1.0.0"},
+	}
+	ruleForAgent := v1alpha2.AgentEntryAccessRuleSlice{
+		Spec: v1alpha2.AgentEntryAccessRuleSliceSpec{
+			Rules: []v1alpha2.AccessRule{
+				{AgentEntry: v1alpha2.AccessRuleAgentEntry{AgentId: "agent-1"}, AccessList: []string{clientCN}},
+			},
+		},
+	}
+
+	ctrl := gomock.NewController(t)
+	mockAgents := agentmocks.NewMockReader[agententry.EntryKey, v1alpha2.AgentEntry](ctrl)
+	mockRules := rulemocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+
+	srv := &Server{
+		agentsReader:        mockAgents,
+		accessChecker:       NewAccessChecker(mockRules),
+		logger:              zerolog.Nop(),
+		initializedSessions: threadsafe.NewMap[string, struct{}](),
+	}
+
+	ms := mcpserver.NewMCPServer("test", "1.0", mcpserver.WithHooks(&mcpserver.Hooks{}))
+	srv.registerInitializedHooks(ms)
+	registerResources(srv, ms)
+
+	ts := mcpserver.NewTestStreamableHTTPServer(ms)
+	t.Cleanup(ts.Close)
+
+	initBody, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "initialize",
+		"params": map[string]any{
+			"protocolVersion": mcp.LATEST_PROTOCOL_VERSION,
+			"clientInfo":      map[string]any{"name": "test", "version": "1.0"},
+		},
+	})
+	req, _ := http.NewRequest(http.MethodPost, ts.URL, bytes.NewBuffer(initBody))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	sessionID := resp.Header.Get(mcpserver.HeaderKeySessionID)
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	require.NotEmpty(t, sessionID)
+
+	initNotif, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "notifications/initialized",
+	})
+	req, _ = http.NewRequest(http.MethodPost, ts.URL, bytes.NewBuffer(initNotif))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(mcpserver.HeaderKeySessionID, sessionID)
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+
+	mockAgents.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntry{entry1}, nil)
+	mockRules.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleForAgent}, nil)
+
+	listBody, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      2,
+		"method":  "resources/list",
+		"params":  map[string]any{},
+	})
+	req, _ = http.NewRequest(http.MethodPost, ts.URL, bytes.NewBuffer(listBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(mcpserver.HeaderKeySessionID, sessionID)
+	req.Header.Set("x-agent-CN", clientDN)
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	var rpcResp rpcResponse
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	require.NoError(t, json.Unmarshal(bodyBytes, &rpcResp))
+	require.Nil(t, rpcResp.Error, "request after initialized must succeed: %s", string(bodyBytes))
 }

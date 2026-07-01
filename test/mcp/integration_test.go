@@ -100,7 +100,37 @@ func initSession(t *testing.T, baseURL string) string {
 	sessionID := resp.Header.Get("Mcp-Session-Id")
 	require.NotEmpty(t, sessionID, "Mcp-Session-Id не получен от сервера")
 
+	initNotif, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "notifications/initialized",
+	})
+	req, _ = http.NewRequest(http.MethodPost, baseURL, bytes.NewBuffer(initNotif))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Mcp-Session-Id", sessionID)
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+
 	return sessionID
+}
+
+// sendInitialized отправляет notifications/initialized для подтверждённой сессии.
+func sendInitialized(t *testing.T, baseURL, sessionID string) {
+	t.Helper()
+	initNotif, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "notifications/initialized",
+	})
+	req, _ := http.NewRequest(http.MethodPost, baseURL, bytes.NewBuffer(initNotif))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Mcp-Session-Id", sessionID)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	io.Copy(io.Discard, resp.Body) //nolint:errcheck
+	resp.Body.Close()
+	require.Equal(t, http.StatusAccepted, resp.StatusCode)
 }
 
 // sendRPC отправляет JSON-RPC запрос к MCP серверу.
@@ -224,7 +254,8 @@ func makeRuleSlice(rules ...ruleEntry) v1alpha2.AgentEntryAccessRuleSlice {
 // обновление и удаление AgentEntry немедленно отражаются в кеше
 // и доступны через resources/list и resources/read.
 func TestMCPIntegration_AgentEntryLifecycle(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
+
 	agents := agententry.NewMemoryCache()
 	rules := accessrule.NewMemoryCache()
 
@@ -289,7 +320,8 @@ func TestMCPIntegration_AgentEntryLifecycle(t *testing.T) {
 // TestMCPIntegration_AccessRuleSliceLifecycle проверяет, что добавление,
 // изменение и удаление правил доступа немедленно влияют на видимость агентов.
 func TestMCPIntegration_AccessRuleSliceLifecycle(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
+
 	agents := agententry.NewMemoryCache()
 	rules := accessrule.NewMemoryCache()
 
@@ -373,7 +405,8 @@ func TestMCPIntegration_AccessRuleSliceLifecycle(t *testing.T) {
 // TestMCPIntegration_MultiNamespace проверяет, что каждый клиент видит
 // только агентов, к которым у него есть права, независимо от namespace ключа.
 func TestMCPIntegration_MultiNamespace(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
+
 	agents := agententry.NewMemoryCache()
 	rules := accessrule.NewMemoryCache()
 
@@ -422,7 +455,8 @@ func TestMCPIntegration_MultiNamespace(t *testing.T) {
 // запись "CI33333333,CI00000110" в accessList требует наличия
 // обоих идентификаторов в заголовке x-agent-CN клиента.
 func TestMCPIntegration_CompositeCN(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
+
 	agents := agententry.NewMemoryCache()
 	rules := accessrule.NewMemoryCache()
 
@@ -461,5 +495,89 @@ func TestMCPIntegration_CompositeCN(t *testing.T) {
 	t.Run("list: неполный CN → список пуст", func(t *testing.T) {
 		uris := listURIs(t, baseURL, session, "CN=CI33333333,O=TestOrg")
 		require.Empty(t, uris)
+	})
+}
+
+// ──────────────────────────────────────────────
+// Тест 5: handshake подтверждения сессии
+// ──────────────────────────────────────────────
+
+// TestMCPIntegration_InitializedHandshake проверяет, что MCP сервер требует
+// notifications/initialized после initialize и отклоняет другие запросы без подтверждения.
+func TestMCPIntegration_InitializedHandshake(t *testing.T) {
+	agents := agententry.NewMemoryCache()
+	rules := accessrule.NewMemoryCache()
+	baseURL := startTestServer(t, agents, rules)
+
+	t.Run("neg: запрос до initialized → отклонён", func(t *testing.T) {
+		body, _ := json.Marshal(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      1,
+			"method":  "initialize",
+			"params": map[string]any{
+				"protocolVersion": "2024-11-05",
+				"capabilities":    map[string]any{},
+				"clientInfo":      map[string]any{"name": "integration-test", "version": "1.0"},
+			},
+		})
+		req, _ := http.NewRequest(http.MethodPost, baseURL, bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		sessionID := resp.Header.Get("Mcp-Session-Id")
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		require.NotEmpty(t, sessionID)
+
+		listBody, _ := json.Marshal(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      2,
+			"method":  "resources/list",
+			"params":  map[string]any{},
+		})
+		req, _ = http.NewRequest(http.MethodPost, baseURL, bytes.NewBuffer(listBody))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Mcp-Session-Id", sessionID)
+		resp, err = http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+
+		var rpcResp rpcResponse
+		raw, _ := io.ReadAll(resp.Body)
+		require.NoError(t, json.Unmarshal(raw, &rpcResp))
+		require.NotNil(t, rpcResp.Error, "ожидалась ошибка без initialized")
+		require.Equal(t, -32600, rpcResp.Error.Code)
+	})
+
+	t.Run("pos: после initialized → запрос OK", func(t *testing.T) {
+		ctx := t.Context()
+		require.NoError(t, agents.Upsert(ctx, "ns/agent",
+			makeAgent("agent1", "A2A", "v1", `{"name":"agent1"}`)))
+		require.NoError(t, rules.Upsert(ctx, "ns/rules",
+			makeRuleSlice(ruleEntry{"agent1", []string{"CI1"}})))
+
+		body, _ := json.Marshal(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      1,
+			"method":  "initialize",
+			"params": map[string]any{
+				"protocolVersion": "2024-11-05",
+				"capabilities":    map[string]any{},
+				"clientInfo":      map[string]any{"name": "integration-test", "version": "1.0"},
+			},
+		})
+		req, _ := http.NewRequest(http.MethodPost, baseURL, bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		sessionID := resp.Header.Get("Mcp-Session-Id")
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		require.NotEmpty(t, sessionID)
+
+		sendInitialized(t, baseURL, sessionID)
+
+		uris := listURIs(t, baseURL, sessionID, "CN=CI1,O=TestOrg")
+		require.Contains(t, uris, "agent://agent1/A2A/v1")
 	})
 }
