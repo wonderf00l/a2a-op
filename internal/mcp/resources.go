@@ -43,9 +43,18 @@ func init() {
 // Принимает строку вида "CN=CI11111111,O=TestOrg,L=City,ST=State,C=US".
 // Возвращает ошибку если CN= не найден.
 func extractClientCN(header string) (string, error) {
-	for _, part := range strings.Split(header, ",") {
+	parts := strings.Split(header, ",")
+	for i, part := range parts {
 		if cn, ok := strings.CutPrefix(strings.TrimSpace(part), "CN="); ok {
-			return cn, nil
+			result := []string{cn}
+			for _, next := range parts[i+1:] {
+				next = strings.TrimSpace(next)
+				if strings.Contains(next, "=") {
+					break
+				}
+				result = append(result, next)
+			}
+			return strings.Join(result, ","), nil
 		}
 	}
 	return "", errors.New("CN not found")

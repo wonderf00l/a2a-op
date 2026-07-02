@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/pkg/threadsafe"
 )
 
 // Server — MCP сервер, выставляющий AgentEntry как MCP resources.
@@ -24,6 +26,7 @@ type Server struct {
 	searchService *search.Service
 	addr          string
 	logger        zerolog.Logger
+	initializedSessions *threadsafe.Map[string, struct{}]
 }
 
 // NewServer создаёт новый MCP сервер.
@@ -40,6 +43,7 @@ func NewServer(
 		searchService: searchSvc,
 		addr:          addr,
 		logger:        logger.With().Str("component", "mcp").Logger(),
+		initializedSessions: threadsafe.NewMap[string, struct{}](),
 	}
 }
 
@@ -56,6 +60,48 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return nil
 }
 
+func (s *Server) registerInitializedHooks(mcpServer *server.MCPServer) {
+	mcpServer.AddNotificationHandler("notifications/initialized", func(ctx context.Context, _ mcp.JSONRPCNotification) {
+		session := server.ClientSessionFromContext(ctx)
+		if session != nil {
+			s.initializedSessions.Upsert(ctx, session.SessionID(), struct{}{}) //nolint:errcheck
+			s.logger.Debug().
+				Str("sessionID", session.SessionID()).
+				Msg("клиент подтвердил инициализацию")
+		}
+	})
+
+	mcpServer.GetHooks().AddOnUnregisterSession(func(ctx context.Context, session server.ClientSession) {
+		s.initializedSessions.Delete(ctx, session.SessionID()) //nolint:errcheck
+	})
+
+	mcpServer.GetHooks().AddOnRequestInitialization(func(ctx context.Context, id any, message any) error {
+		// пропускаем initialize — первый запрос, сессия ещё не подтверждена
+		var baseMsg struct {
+			Method string `json:"method"`
+		}
+		jsonData := message.(json.RawMessage)
+		if json.Unmarshal(jsonData, &baseMsg) == nil && baseMsg.Method == string(mcp.MethodInitialize) {
+			return nil
+		}
+
+		session := server.ClientSessionFromContext(ctx)
+		if session == nil {
+			return nil
+		}
+
+		if _, confirmed, _ := s.initializedSessions.Get(ctx, session.SessionID()); confirmed {
+			return nil
+		}
+
+		s.logger.Warn().
+			Str("sessionID", session.SessionID()).
+			Msg("запрос до подтверждённой инициализации — отклонён")
+
+		return fmt.Errorf("session not confirmed: client must send notifications/initialized after initialize")
+	})
+}
+
 func (s *Server) Start(ctx context.Context) error {
 	ln, err := net.Listen("tcp", s.addr)
 	if err != nil {
@@ -63,6 +109,8 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 
 	mcpServer := server.NewMCPServer("a2a-agent-registry", "v1alpha2", server.WithHooks(&server.Hooks{}))
+
+	s.registerInitializedHooks(mcpServer)
 
 	mcpServer.GetHooks().AddAfterInitialize(
 		func(_ context.Context, _ any, message *mcp.InitializeRequest, _ *mcp.InitializeResult) {

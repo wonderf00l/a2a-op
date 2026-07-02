@@ -43,6 +43,7 @@ import (
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/config"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/controller"
 	httpserver "portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/http"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/info"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/mcp"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/accessrule"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
@@ -73,6 +74,9 @@ func main() {
 	var enableHTTP2 bool
 	var configPath string
 	var tlsOpts []func(*tls.Config)
+
+	info.Init()
+
 	flag.StringVar(&configPath, "config", "", "Путь к файлу конфигурации (YAML или JSON)")
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
