@@ -77,7 +77,7 @@ func TestAccessChecker_CheckAccess(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		setupMock   func(m *mocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice])
+		setupMock   func(m *mocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice])
 		agentId     string
 		clientCN    string
 		wantAllowed bool
@@ -85,7 +85,7 @@ func TestAccessChecker_CheckAccess(t *testing.T) {
 	}{
 		{
 			name: "access_allowed",
-			setupMock: func(m *mocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupMock: func(m *mocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleMatch}, nil)
 			},
 			agentId:     agentID,
@@ -94,7 +94,7 @@ func TestAccessChecker_CheckAccess(t *testing.T) {
 		},
 		{
 			name: "access_denied_cn_mismatch",
-			setupMock: func(m *mocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupMock: func(m *mocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleDifferentCN}, nil)
 			},
 			agentId:     agentID,
@@ -103,7 +103,7 @@ func TestAccessChecker_CheckAccess(t *testing.T) {
 		},
 		{
 			name: "no_rule_for_agent_id",
-			setupMock: func(m *mocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupMock: func(m *mocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleDifferentAgent}, nil)
 			},
 			agentId:     agentID,
@@ -112,7 +112,7 @@ func TestAccessChecker_CheckAccess(t *testing.T) {
 		},
 		{
 			name: "list_error",
-			setupMock: func(m *mocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupMock: func(m *mocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Return(nil, errors.New("хранилище недоступно"))
 			},
 			agentId:  agentID,
@@ -121,7 +121,7 @@ func TestAccessChecker_CheckAccess(t *testing.T) {
 		},
 		{
 			name: "multi_slices_rule_in_last",
-			setupMock: func(m *mocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupMock: func(m *mocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{
 					ruleDifferentAgent,
 					ruleDifferentCN,
@@ -137,7 +137,7 @@ func TestAccessChecker_CheckAccess(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
-			mockReader := mocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+			mockReader := mocks.NewMockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice](ctrl)
 			tc.setupMock(mockReader)
 
 			checker := NewAccessChecker(mockReader)

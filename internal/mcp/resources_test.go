@@ -236,8 +236,8 @@ func TestReadHandler(t *testing.T) {
 		name        string
 		uri         string
 		cnHeader    string
-		setupAgents func(*agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry])
-		setupRules  func(*rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice])
+		setupAgents func(*agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry])
+		setupRules  func(*rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice])
 		wantErr     bool
 		checkResult func(*testing.T, json.RawMessage)
 	}{
@@ -245,11 +245,11 @@ func TestReadHandler(t *testing.T) {
 			name:     "успех: возвращает agentCard as-is",
 			uri:      validURI,
 			cnHeader: clientDN,
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {
 				m.EXPECT().Get(gomock.Any(), agententry.EntryKey{AgentId: agentID, Protocol: protocol, Version: version}).
 					Return(entryFound, true, nil)
 			},
-			setupRules: func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupRules: func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleAllow}, nil)
 			},
 			checkResult: func(t *testing.T, raw json.RawMessage) {
@@ -271,8 +271,8 @@ func TestReadHandler(t *testing.T) {
 			name:        "доступ запрещён: ошибка без раскрытия причины",
 			uri:         validURI,
 			cnHeader:    clientDN,
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {},
-			setupRules: func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {},
+			setupRules: func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleDeny}, nil)
 			},
 			wantErr: true,
@@ -281,18 +281,18 @@ func TestReadHandler(t *testing.T) {
 			name:        "невалидный URI",
 			uri:         "http://not-agent-uri",
 			cnHeader:    clientDN,
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {},
-			setupRules:  func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {},
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {},
+			setupRules:  func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {},
 			wantErr:     true,
 		},
 		{
 			name:     "карточка не найдена (Get вернул not found)",
 			uri:      validURI,
 			cnHeader: clientDN,
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {
 				m.EXPECT().Get(gomock.Any(), gomock.Any()).Return(v1alpha2.AgentEntry{}, false, nil)
 			},
-			setupRules: func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupRules: func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleAllow}, nil)
 			},
 			wantErr: true,
@@ -301,8 +301,8 @@ func TestReadHandler(t *testing.T) {
 			name:        "пустой x-agent-CN: ошибка без обращения в репозиторий",
 			uri:         validURI,
 			cnHeader:    "",
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {},
-			setupRules:  func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {},
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {},
+			setupRules:  func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {},
 			wantErr:     true,
 		},
 	}
@@ -310,8 +310,8 @@ func TestReadHandler(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
-			mockAgents := agentmocks.NewMockReader[agententry.EntryKey, v1alpha2.AgentEntry](ctrl)
-			mockRules := rulemocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+			mockAgents := agentmocks.NewMockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry](ctrl)
+			mockRules := rulemocks.NewMockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice](ctrl)
 			tc.setupAgents(mockAgents)
 			tc.setupRules(mockRules)
 
@@ -381,17 +381,17 @@ func TestListHandler(t *testing.T) {
 	tests := []struct {
 		name        string
 		cnHeader    string
-		setupAgents func(*agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry])
-		setupRules  func(*rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice])
+		setupAgents func(*agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry])
+		setupRules  func(*rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice])
 		wantURIs    []string
 	}{
 		{
 			name:     "все карточки доступны: возвращает все URI",
 			cnHeader: clientDN,
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntry{entry1, entry2}, nil)
 			},
-			setupRules: func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupRules: func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Times(2).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleForBoth}, nil)
 			},
 			wantURIs: []string{"agent://agent-1/A2A/1.0.0", "agent://agent-2/A2A/2.0.0"},
@@ -399,10 +399,10 @@ func TestListHandler(t *testing.T) {
 		{
 			name:     "часть недоступна: только разрешённые",
 			cnHeader: clientDN,
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {
 				m.EXPECT().List(gomock.Any()).Return([]v1alpha2.AgentEntry{entry1, entry2}, nil)
 			},
-			setupRules: func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {
+			setupRules: func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {
 				m.EXPECT().List(gomock.Any()).Times(2).Return([]v1alpha2.AgentEntryAccessRuleSlice{ruleForFirstOnly}, nil)
 			},
 			wantURIs: []string{"agent://agent-1/A2A/1.0.0"},
@@ -410,17 +410,17 @@ func TestListHandler(t *testing.T) {
 		{
 			name:        "пустой x-agent-CN: список пуст без обращения в репозиторий",
 			cnHeader:    "",
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {},
-			setupRules:  func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {},
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {},
+			setupRules:  func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {},
 			wantURIs:    []string{},
 		},
 		{
 			name:     "agents.List вернул ошибку: пустой список без ошибки протокола",
 			cnHeader: clientDN,
-			setupAgents: func(m *agentmocks.MockReader[agententry.EntryKey, v1alpha2.AgentEntry]) {
+			setupAgents: func(m *agentmocks.MockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry]) {
 				m.EXPECT().List(gomock.Any()).Return(nil, errors.New("хранилище недоступно"))
 			},
-			setupRules: func(m *rulemocks.MockReader[v1alpha2.AgentEntryAccessRuleSlice]) {},
+			setupRules: func(m *rulemocks.MockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice]) {},
 			wantURIs:   []string{},
 		},
 	}
@@ -428,8 +428,8 @@ func TestListHandler(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
-			mockAgents := agentmocks.NewMockReader[agententry.EntryKey, v1alpha2.AgentEntry](ctrl)
-			mockRules := rulemocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+			mockAgents := agentmocks.NewMockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry](ctrl)
+			mockRules := rulemocks.NewMockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice](ctrl)
 			tc.setupAgents(mockAgents)
 			tc.setupRules(mockRules)
 
@@ -469,8 +469,8 @@ func TestListHandler(t *testing.T) {
 
 func TestSessionNotInitialized_RejectsRequest(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	mockAgents := agentmocks.NewMockReader[agententry.EntryKey, v1alpha2.AgentEntry](ctrl)
-	mockRules := rulemocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockAgents := agentmocks.NewMockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry](ctrl)
+	mockRules := rulemocks.NewMockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice](ctrl)
 
 	srv := &Server{
 		agentsReader:        mockAgents,
@@ -541,8 +541,8 @@ func TestSessionInitialized_AllowsRequest(t *testing.T) {
 	}
 
 	ctrl := gomock.NewController(t)
-	mockAgents := agentmocks.NewMockReader[agententry.EntryKey, v1alpha2.AgentEntry](ctrl)
-	mockRules := rulemocks.NewMockReader[v1alpha2.AgentEntryAccessRuleSlice](ctrl)
+	mockAgents := agentmocks.NewMockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry](ctrl)
+	mockRules := rulemocks.NewMockRepository[string, string, v1alpha2.AgentEntryAccessRuleSlice](ctrl)
 
 	srv := &Server{
 		agentsReader:        mockAgents,
