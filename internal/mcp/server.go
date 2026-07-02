@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -75,31 +74,6 @@ func (s *Server) registerInitializedHooks(mcpServer *server.MCPServer) {
 		s.initializedSessions.Delete(ctx, session.SessionID()) //nolint:errcheck
 	})
 
-	mcpServer.GetHooks().AddOnRequestInitialization(func(ctx context.Context, id any, message any) error {
-		// пропускаем initialize — первый запрос, сессия ещё не подтверждена
-		var baseMsg struct {
-			Method string `json:"method"`
-		}
-		jsonData := message.(json.RawMessage)
-		if json.Unmarshal(jsonData, &baseMsg) == nil && baseMsg.Method == string(mcp.MethodInitialize) {
-			return nil
-		}
-
-		session := server.ClientSessionFromContext(ctx)
-		if session == nil {
-			return nil
-		}
-
-		if _, confirmed, _ := s.initializedSessions.Get(ctx, session.SessionID()); confirmed {
-			return nil
-		}
-
-		s.logger.Warn().
-			Str("sessionID", session.SessionID()).
-			Msg("запрос до подтверждённой инициализации — отклонён")
-
-		return fmt.Errorf("session not confirmed: client must send notifications/initialized after initialize")
-	})
 }
 
 func (s *Server) Start(ctx context.Context) error {

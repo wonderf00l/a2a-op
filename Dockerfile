@@ -4,7 +4,7 @@ WORKDIR /
 
 COPY bh/manager .
 
-RUN chmod 554 ./manager \
+RUN chmod 555 ./manager \
     && chown 10001 ./manager
 
 USER 10001:10001
