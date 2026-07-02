@@ -32,3 +32,15 @@ spec:
         image: auto
         resources:
           {{- toYaml .Values.gateway.resources | nindent 10 }}
+        volumeMounts:
+        - name: a2a-client-cert
+          readOnly: true
+          mountPath: /var/run/secrets/egressgateway/
+        - name: a2a-client-cert
+          readOnly: true
+          mountPath: /var/run/secrets/egressgateway-ca/
+      volumes:
+      - name: a2a-client-cert
+        secret:
+          secretName: a2a-client-cert
+          defaultMode: 420
