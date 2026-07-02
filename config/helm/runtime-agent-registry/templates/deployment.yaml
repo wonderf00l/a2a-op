@@ -31,7 +31,7 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
       - name: manager
-        image: {{ .Values.registry }}/{{ .Values.registry_path }}/rtar@sha256:0123456701234567012345670123456701234567012345670123456701234567
+        image: {{ include "runtime-agent-registry.image" . }}
         imagePullPolicy: {{ .Values.pullPolicy | default "Always" }}
         command:
         - /manager

@@ -33,8 +33,8 @@ import (
 	aisynapsesberv1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	v1alpha2 "portal.works.prod.sbt/syndevt/runtime-agent-registry/api/v1alpha2"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
-	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry/mocks"
+	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"
 )
 
 var _ = Describe("AgentEntry Controller", func() {
@@ -162,7 +162,7 @@ var _ = Describe("AgentEntry Controller", func() {
 
 				By("reconciling the resource using the controller")
 				repo := agententry.NewMemoryCache()
-				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, repo)
+				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, repo, search.NewService())
 
 				_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{
 					NamespacedName: typeNamespacedName,
@@ -245,7 +245,7 @@ var _ = Describe("AgentEntry Controller", func() {
 				mockRepo := mocks.NewMockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry](ctrl)
 				mockRepo.EXPECT().Upsert(gomock.Any(), gomock.Any(), gomock.Any()).Return(fmt.Errorf("mock upsert error"))
 
-				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, mockRepo)
+				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, mockRepo, search.NewService())
 
 				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: agentEntryResourceName, Namespace: "default"}})
 				Expect(err).To(HaveOccurred())
@@ -265,7 +265,7 @@ var _ = Describe("AgentEntry Controller", func() {
 
 				By("reconciling the resource initially to ensure it is in the repository")
 				repo := agententry.NewMemoryCache()
-				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, repo)
+				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, repo, search.NewService())
 
 				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: typeNamespacedName})
 				Expect(err).NotTo(HaveOccurred())
@@ -300,7 +300,7 @@ var _ = Describe("AgentEntry Controller", func() {
 
 				By("reconciling the resource to establish initial state")
 				repo := agententry.NewMemoryCache()
-				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, repo)
+				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, repo, search.NewService())
 
 				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "test-agent-gen", Namespace: "default"}})
 				Expect(err).NotTo(HaveOccurred())
@@ -342,7 +342,7 @@ var _ = Describe("AgentEntry Controller", func() {
 				mockRepo := mocks.NewMockRepository[agententry.EntryKey, string, v1alpha2.AgentEntry](ctrl)
 				mockRepo.EXPECT().Upsert(gomock.Any(), gomock.Any(), gomock.Any()).Return(fmt.Errorf("mock upsert error for status test"))
 
-				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, mockRepo)
+				controllerReconciler := NewAgentEntryReconciler(k8sClient, logger, mockRepo, search.NewService())
 
 				_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "test-agent-fail-status", Namespace: "default"}})
 				Expect(err).To(HaveOccurred())

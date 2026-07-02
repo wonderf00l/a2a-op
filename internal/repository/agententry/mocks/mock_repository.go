@@ -72,6 +72,37 @@ func (mr *MockRepositoryMockRecorder[KRead, KWrite, T]) Get(ctx, key any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockRepository[KRead, KWrite, T])(nil).Get), ctx, key)
 }
 
+// GetByNsName mocks base method.
+func (m *MockRepository[KRead, KWrite, T]) GetByNsName(ctx context.Context, nsName string) (v1alpha2.AgentEntry, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetByNsName", ctx, nsName)
+	ret0, _ := ret[0].(v1alpha2.AgentEntry)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetByNsName indicates an expected call of GetByNsName.
+func (mr *MockRepositoryMockRecorder[KRead, KWrite, T]) GetByNsName(ctx, nsName any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByNsName", reflect.TypeOf((*MockRepository[KRead, KWrite, T])(nil).GetByNsName), ctx, nsName)
+}
+
+// GetBySkill mocks base method.
+func (m *MockRepository[KRead, KWrite, T]) GetBySkill(ctx context.Context, skill string) ([]v1alpha2.AgentEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetBySkill", ctx, skill)
+	ret0, _ := ret[0].([]v1alpha2.AgentEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetBySkill indicates an expected call of GetBySkill.
+func (mr *MockRepositoryMockRecorder[KRead, KWrite, T]) GetBySkill(ctx, skill any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBySkill", reflect.TypeOf((*MockRepository[KRead, KWrite, T])(nil).GetBySkill), ctx, skill)
+}
+
 // List mocks base method.
 func (m *MockRepository[KRead, KWrite, T]) List(ctx context.Context) ([]v1alpha2.AgentEntry, error) {
 	m.ctrl.T.Helper()
