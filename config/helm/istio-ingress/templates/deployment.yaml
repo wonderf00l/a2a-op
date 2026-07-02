@@ -30,3 +30,12 @@ spec:
         image: auto
         resources:
           {{- toYaml .Values.gateway.resources | nindent 10 }}
+        volumeMounts:
+        - name: ingress-tls
+          readOnly: true
+          mountPath: /var/run/secrets/ingress-tls/
+      volumes:
+      - name: ingress-tls
+        secret:
+          secretName: {{ .Values.gateway.secretName | quote }}
+          defaultMode: 420

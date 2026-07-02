@@ -15,6 +15,7 @@ gateway:
   label: ingressgateway
   # Ревизия istiod: kubectl get pod -n istio-system -l app=istiod --show-labels
   revision: "istio-system"
+  secretName: "ingress-tls"
   resources:
     requests:
       cpu: 100m
