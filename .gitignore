@@ -33,3 +33,4 @@ go.work
 
 main
 .worktrees/
+manager
