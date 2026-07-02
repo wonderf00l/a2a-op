@@ -7,7 +7,7 @@ import (
 
 type Config struct {
 	ShortTokenWhitelist map[string]struct{}
-	StopWords          map[string]struct{}
+	StopWords           map[string]struct{}
 }
 
 type TokenPair struct {
@@ -15,11 +15,10 @@ type TokenPair struct {
 	Original   string
 }
 
-
 func DefaultConfig() Config {
 	cfg := Config{
 		ShortTokenWhitelist: map[string]struct{}{},
-		StopWords:          map[string]struct{}{},
+		StopWords:           map[string]struct{}{},
 	}
 	for _, token := range []string{"kyc", "aml", "pd", "ltv", "id", "ndfl", "2ndfl"} {
 		cfg.ShortTokenWhitelist[token] = struct{}{}
@@ -110,7 +109,6 @@ func tokenizeWithConfig(text string, cfg Config) []string {
 	}
 	return out
 }
-
 
 func splitIdentifierTokens(value string, cfg Config) []string {
 	normalized := strings.NewReplacer("_", " ", "-", " ", "/", " ").Replace(value)

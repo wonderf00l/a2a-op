@@ -1,8 +1,8 @@
 package search
 
 import (
-	"strconv"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -11,10 +11,10 @@ const maxScore = 340
 type candidateScore struct {
 	item            AgentSearchItem
 	normalizedScore float64
-	distinctMatches  int
-	capabilityIndex  int
-	deprecated       bool
-	priority         int
+	distinctMatches int
+	capabilityIndex int
+	deprecated      bool
+	priority        int
 }
 
 func confidenceFor(score int) string {
@@ -129,10 +129,10 @@ func scoreRecord(rec AgentRecord, req AgentSearchRequest, queryTokens []string, 
 		c := candidateScore{
 			item:            item,
 			normalizedScore: float64(score) / maxScore,
-			distinctMatches:  len(item.MatchedTokens),
-			capabilityIndex:  skillIndex,
-			deprecated:       skill.Deprecated,
-			priority:         skill.Priority,
+			distinctMatches: len(item.MatchedTokens),
+			capabilityIndex: skillIndex,
+			deprecated:      skill.Deprecated,
+			priority:        skill.Priority,
 		}
 		if betterCandidate(c, best) {
 			best = c
@@ -187,7 +187,7 @@ func scoreAgentLevel(rec AgentRecord, queryTokens []string, explain bool) candid
 	return candidateScore{
 		item:            item,
 		normalizedScore: float64(score) / maxScore,
-		distinctMatches:  len(item.MatchedTokens),
+		distinctMatches: len(item.MatchedTokens),
 	}
 }
 

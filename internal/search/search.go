@@ -46,7 +46,7 @@ func (r *AgentSearchRequest) applyDefaults() {
 		r.Limit = 20
 	}
 	if r.MinScore == 0 {
-		r.MinScore = 0.1
+		r.MinScore = 0.01
 	}
 	if r.MinScore > 1 {
 		r.MinScore = 1

@@ -386,10 +386,10 @@ func TestHandleV1AgentsSearchIncludesReadableURI(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.False(t, result.IsError, "result should not be an error: %s", result.Content)
-	
+
 	text, ok := result.Content[0].(mcp.TextContent)
 	require.True(t, ok, "content should be mcp.TextContent, got %T", result.Content[0])
-	
+
 	var resp search.AgentSearchResponse
 	require.NoError(t, json.Unmarshal([]byte(text.Text), &resp), "text: %s", text.Text)
 	require.NotEmpty(t, resp.Items, "search returned empty: %s", text.Text)

@@ -306,7 +306,7 @@ func TestSearchRequestDefaults(t *testing.T) {
 	req := AgentSearchRequest{Text: "kyc"}
 	req.applyDefaults()
 	assert.Equal(t, 20, req.Limit)
-	assert.Equal(t, 0.1, req.MinScore)
+	assert.Equal(t, 0.01, req.MinScore)
 	assert.False(t, req.Explain)
 }
 
@@ -536,8 +536,8 @@ func TestSearchReturnsReadableAgentURI(t *testing.T) {
 
 	// Use Tags to match - this gives higher score than text-only
 	resp, err := svc.Search(context.Background(), AgentSearchRequest{
-		Text: "income",
-		Tags: []string{"income"},
+		Text:  "income",
+		Tags:  []string{"income"},
 		Limit: 20,
 	})
 
@@ -560,11 +560,11 @@ func TestSearchDefaultLimitIsTwenty(t *testing.T) {
 
 	// Use Tags to match - this gives higher score
 	resp, err := svc.Search(context.Background(), AgentSearchRequest{
-		Text: "income",
-		Tags: []string{"income"},
+		Text:  "income",
+		Tags:  []string{"income"},
 		Limit: 20,
 	})
 
 	require.NoError(t, err)
-	require.Len(t, resp.Items, 4)  // All 4 should be returned with limit=20
+	require.Len(t, resp.Items, 4) // All 4 should be returned with limit=20
 }

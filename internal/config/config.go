@@ -13,11 +13,11 @@ import (
 )
 
 type Config struct {
-	WatchNamespaces []string     `yaml:"watchNamespaces" json:"watchNamespaces"`
-	MetricsAddr     string       `yaml:"metricsAddr" json:"metricsAddr"`
-	HealthAddr      string       `yaml:"healthAddr" json:"healthAddr"`
-	MCPAddr         string       `yaml:"mcpAddr" json:"mcpAddr"`
-	HTTPAddr        string       `yaml:"httpAddr" json:"httpAddr"`
+	WatchNamespaces []string `yaml:"watchNamespaces" json:"watchNamespaces"`
+	MetricsAddr     string   `yaml:"metricsAddr" json:"metricsAddr"`
+	HealthAddr      string   `yaml:"healthAddr" json:"healthAddr"`
+	MCPAddr         string   `yaml:"mcpAddr" json:"mcpAddr"`
+	HTTPAddr        string   `yaml:"httpAddr" json:"httpAddr"`
 	// LogLevel задаёт уровень логирования: trace, debug, info, warn, error. По умолчанию info.
 	LogLevel string       `yaml:"logLevel" json:"logLevel"`
 	Search   SearchConfig `yaml:"search" json:"search"`

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/repository/agententry"
 	"portal.works.prod.sbt/syndevt/runtime-agent-registry/internal/search"

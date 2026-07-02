@@ -20,12 +20,12 @@ import (
 
 // Server — MCP сервер, выставляющий AgentEntry как MCP resources.
 type Server struct {
-	httpSrv       *http.Server
-	agentsReader  agententry.Reader
-	accessChecker *AccessChecker
-	searchService *search.Service
-	addr          string
-	logger        zerolog.Logger
+	httpSrv             *http.Server
+	agentsReader        agententry.Reader
+	accessChecker       *AccessChecker
+	searchService       *search.Service
+	addr                string
+	logger              zerolog.Logger
 	initializedSessions *threadsafe.Map[string, struct{}]
 }
 
@@ -38,11 +38,11 @@ func NewServer(
 	logger zerolog.Logger,
 ) *Server {
 	return &Server{
-		agentsReader:  agents,
-		accessChecker: &AccessChecker{rulesReader: accessRules},
-		searchService: searchSvc,
-		addr:          addr,
-		logger:        logger.With().Str("component", "mcp").Logger(),
+		agentsReader:        agents,
+		accessChecker:       &AccessChecker{rulesReader: accessRules},
+		searchService:       searchSvc,
+		addr:                addr,
+		logger:              logger.With().Str("component", "mcp").Logger(),
 		initializedSessions: threadsafe.NewMap[string, struct{}](),
 	}
 }
