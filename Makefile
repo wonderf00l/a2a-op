@@ -116,7 +116,7 @@ build: manifests generate fmt vet ## Build manager binary.
 	./cmd/main.go
 
 .PHONY: build-no-vet
-build: manifests generate ## Build manager binary.
+build-no-vet: manifests generate ## Build manager binary.
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
 	-mod vendor \
 	$(revisionLinkerFlags) \

@@ -1,0 +1,1182 @@
+{
+	"components": [
+        {
+          "purl": "pkg:maven/sbt_PROD.CI90000087_asgtmq.rtar-bin@1.1.0",
+          "licenses": [
+            {
+              "license": {
+                "name": "SberTech property"
+              }
+            }
+          ]
+        },
+        {
+          "purl": "pkg:golang/portal.works.prod.sbt/syndevt/runtime-agent-registry",
+          "licenses": [
+            {
+              "license": {
+                "name": "SberTech property"
+              }
+            }
+          ]
+        },
+        {
+          "purl": "pkg:pypi/codespell@2.4.1",
+          "licenses": [
+            {
+              "license": {
+                "name": "GPL-2.0-only",
+                "id:": "GPL-2.0-only"
+              }
+            }
+          ]
+        },
+		{
+			"purl": "pkg:golang/github.com/go-logr/zerologr@1.2.3",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/mark3labs/mcp-go@0.47.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/onsi/ginkgo/v2@2.27.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/stretchr/testify@1.11.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/onsi/gomega@1.38.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/gopkg.in/yaml.v3@3.0.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				},
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/rs/zerolog@1.34.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.uber.org/mock@0.6.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/apimachinery@0.35.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/client-go@0.35.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/sigs.k8s.io/controller-runtime@0.23.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/blang/semver/v4@4.0.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/beorn7/perks@1.0.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/cel.dev/expr@0.24.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/masterminds/semver/v3@3.4.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/cenkalti/backoff/v4@4.3.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/antlr4-go/antlr/v4@4.13.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/davecgh/go-spew@1.1.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "ISC",
+						"name": "ISC"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/cespare/xxhash/v2@2.3.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/evanphx/json-patch/v5@5.9.11",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/emicklei/go-restful/v3@3.12.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/fsnotify/fsnotify@1.9.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/fxamacker/cbor/v2@2.9.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/go-logr/stdr@1.2.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/felixge/httpsnoop@1.0.4",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/go-logr/logr@1.4.3",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/go-logr/zapr@1.3.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/go-openapi/jsonpointer@0.21.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/google.golang.org/genproto/googleapis/rpc@0.0.0-20250528174236-200df99c418a",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/google.golang.org/protobuf@1.36.8",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/gopkg.in/evanphx/json-patch.v4@4.13.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/google.golang.org/grpc@1.72.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/gopkg.in/inf.v0@0.9.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/api@0.35.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/apiextensions-apiserver@0.35.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/component-base@0.35.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/apiserver@0.35.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/kube-openapi@0.0.0-20250910181357-589584f1c912",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/klog/v2@2.130.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/k8s.io/utils@0.0.0-20251002143259-bc988d571ff4",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/sigs.k8s.io/json@0.0.0-20250730193827-2d320260d730",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				},
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/sigs.k8s.io/apiserver-network-proxy/konnectivity-client@0.31.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/sigs.k8s.io/randfill@1.0.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/sigs.k8s.io/structured-merge-diff/v6@6.3.2-0.20260122202528-d9cc6641c482",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/sigs.k8s.io/yaml@1.6.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				},
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				},
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/go-openapi/jsonreference@0.20.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/go-openapi/swag@0.23.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/google/gnostic-models@0.7.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/go-task/slim-sprig/v3@3.0.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/google/go-cmp@0.7.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/google/btree@1.1.3",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/google/cel-go@0.26.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				},
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/google/jsonschema-go@0.4.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/google/pprof@0.0.0-20250403155104-27863c87afa6",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/google/uuid@1.6.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/grpc-ecosystem/grpc-gateway/v2@2.26.3",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/inconshreveable/mousetrap@1.1.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/json-iterator/go@1.1.12",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/modern-go/reflect2@1.0.3-0.20250322232337-35a7c28c31ee",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/mailru/easyjson@0.7.7",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/munnerz/goautoneg@0.0.0-20191010083416-a7dc8b61c822",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/pmezard/go-difflib@1.0.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/mattn/go-colorable@0.1.13",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/mattn/go-isatty@0.0.19",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/prometheus/client_model@0.6.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/prometheus/client_golang@1.23.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/modern-go/concurrent@0.0.0-20180306012644-bacd9c7ef1dd",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/prometheus/common@0.66.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/josharian/intern@1.0.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/spf13/cast@1.7.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/prometheus/procfs@0.16.1",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/stoewer/go-strcase@1.3.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/x448/float16@0.8.4",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/spf13/cobra@1.10.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/spf13/pflag@1.0.9",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/github.com/yosida95/uritemplate/v3@3.0.2",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace@1.34.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/otel@1.36.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/otel/sdk@1.36.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/otel/metric@1.36.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/otel/trace@1.36.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/auto/sdk@1.1.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@1.34.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@0.61.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.yaml.in/yaml/v3@3.0.4",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				},
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.uber.org/multierr@1.11.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.opentelemetry.io/proto/otlp@1.5.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/exp@0.0.0-20240719175910-8a7402abbf56",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/mod@0.29.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/net@0.47.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/sync@0.18.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.yaml.in/yaml/v2@2.4.3",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/go.uber.org/zap@1.27.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT",
+						"name": "MIT"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/sys@0.38.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/term@0.37.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/oauth2@0.30.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/text@0.31.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/time@0.9.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/golang.org/x/tools@0.38.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause",
+						"name": "BSD-3-Clause"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/gomodules.xyz/jsonpatch/v2@2.4.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		},
+		{
+			"purl": "pkg:golang/google.golang.org/genproto/googleapis/api@0.0.0-20250303144028-a0af3efb3deb",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0",
+						"name": "Apache-2.0"
+					}
+				}
+			]
+		}
+	]
+}
