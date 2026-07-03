@@ -21,12 +21,12 @@ func TestLoad(t *testing.T) {
 		{
 			name:    "valid yaml file",
 			path:    "config.yaml",
-			content: "watchNamespaces:\n  - agent-system\nmetricsAddr: :8080\nhealthAddr: :8081\nmcpAddr: :8090\n",
+			content: "watchNamespaces:\n  - agent-system\nhealthPort: 8081\nmetricsPort: 8080\nmcpPort: 8090\n",
 			want: &Config{
 				WatchNamespaces: []string{"agent-system"},
-				MetricsAddr:     ":8080",
-				HealthAddr:      ":8081",
-				MCPAddr:         ":8090",
+				HealthPort:      8081,
+				MetricsPort:     8080,
+				MCPPort:         8090,
 			},
 		},
 		{
@@ -43,7 +43,7 @@ func TestLoad(t *testing.T) {
 		{
 			name:    "empty watch namespaces",
 			path:    "config.yaml",
-			content: "watchNamespaces: []\nmetricsAddr: :8080\nhealthAddr: :8081\nmcpAddr: :8090\n",
+			content: "watchNamespaces: []\nhealthPort: 8081\nmetricsPort: 8080\nmcpPort: 8090\n",
 			wantErr: "watchNamespaces не должен быть пустым",
 		},
 	}

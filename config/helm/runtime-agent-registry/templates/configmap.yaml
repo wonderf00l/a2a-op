@@ -11,5 +11,7 @@ data:
     {{- range .Values.config.watchNamespaces }}
       - {{ . | quote }}
     {{- end }}
-    mcpAddr: {{ .Values.mcp.addr | quote }}
+    healthPort: {{ .Values.healthPort }}
+    metricsPort: {{ .Values.metricsPort }}
+    mcpPort: {{ .Values.mcp.port }}
     logLevel: {{ .Values.config.logLevel | quote }}

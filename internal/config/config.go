@@ -13,9 +13,9 @@ import (
 
 type Config struct {
 	WatchNamespaces []string `yaml:"watchNamespaces" json:"watchNamespaces"`
-	MetricsAddr     string   `yaml:"metricsAddr" json:"metricsAddr"`
-	HealthAddr      string   `yaml:"healthAddr" json:"healthAddr"`
-	MCPAddr         string   `yaml:"mcpAddr" json:"mcpAddr"`
+	MetricsPort     int      `yaml:"metricsPort" json:"metricsPort"`
+	HealthPort      int      `yaml:"healthPort" json:"healthPort"`
+	MCPPort         int      `yaml:"mcpPort" json:"mcpPort"`
 	// LogLevel задаёт уровень логирования: trace, debug, info, warn, error. По умолчанию info.
 	LogLevel string `yaml:"logLevel" json:"logLevel"`
 }
@@ -59,8 +59,16 @@ func validate(cfg *Config) error {
 		}
 	}
 
-	if strings.TrimSpace(cfg.MCPAddr) == "" {
-		return errors.New("mcpAddr не должен быть пустым")
+	if cfg.MetricsPort != 0 && (cfg.MetricsPort < 1 || cfg.MetricsPort > 65535) {
+		return errors.New("metricsPort должен быть 0 или в диапазоне 1-65535")
+	}
+
+	if cfg.MCPPort < 1 || cfg.MCPPort > 65535 {
+		return errors.New("mcpPort должен быть в диапазоне 1-65535")
+	}
+
+	if cfg.HealthPort < 1 || cfg.HealthPort > 65535 {
+		return errors.New("healthPort должен быть в диапазоне 1-65535")
 	}
 
 	return nil

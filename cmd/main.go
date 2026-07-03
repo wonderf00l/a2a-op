@@ -20,6 +20,7 @@ import (
 	"context"
 	"crypto/tls"
 	"flag"
+	"fmt"
 	"os"
 	"time"
 
@@ -63,11 +64,9 @@ func init() {
 
 // nolint:gocyclo
 func main() {
-	var metricsAddr string
 	var metricsCertPath, metricsCertName, metricsCertKey string
 	var webhookCertPath, webhookCertName, webhookCertKey string
 	var enableLeaderElection bool
-	var probeAddr string
 	var secureMetrics bool
 	var enableHTTP2 bool
 	var configPath string
@@ -76,21 +75,13 @@ func main() {
 	info.Init()
 
 	flag.StringVar(&configPath, "config", "", "Путь к файлу конфигурации (YAML или JSON)")
-	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
-		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
-	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false,
 		"Enable leader election for controller manager. "+
 			"Enabling this will ensure there is only one active controller manager.")
-	flag.BoolVar(&secureMetrics, "metrics-secure", true,
-		"If set, the metrics endpoint is served securely via HTTPS. Use --metrics-secure=false to use HTTP instead.")
+	flag.BoolVar(&secureMetrics, "metrics-secure", true, "If set, the metrics endpoint is served securely via HTTPS. Use --metrics-secure=false to use HTTP instead.")
 	flag.StringVar(&webhookCertPath, "webhook-cert-path", "", "The directory that contains the webhook certificate.")
 	flag.StringVar(&webhookCertName, "webhook-cert-name", "tls.crt", "The name of the webhook certificate file.")
 	flag.StringVar(&webhookCertKey, "webhook-cert-key", "tls.key", "The name of the webhook key file.")
-	flag.StringVar(&metricsCertPath, "metrics-cert-path", "",
-		"The directory that contains the metrics server certificate.")
-	flag.StringVar(&metricsCertName, "metrics-cert-name", "tls.crt", "The name of the metrics server certificate file.")
-	flag.StringVar(&metricsCertKey, "metrics-cert-key", "tls.key", "The name of the metrics server key file.")
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	flag.Parse()
@@ -146,8 +137,15 @@ func main() {
 	// More info:
 	// - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.23.1/pkg/metrics/server
 	// - https://book.kubebuilder.io/reference/metrics.html
+	var metricsBindAddr string
+	if cfg.MetricsPort == 0 {
+		metricsBindAddr = "0"
+	} else {
+		metricsBindAddr = fmt.Sprintf(":%d", cfg.MetricsPort)
+	}
+
 	metricsServerOptions := metricsserver.Options{
-		BindAddress:   metricsAddr,
+		BindAddress:   metricsBindAddr,
 		SecureServing: secureMetrics,
 		TLSOpts:       tlsOpts,
 	}
@@ -186,7 +184,7 @@ func main() {
 		Scheme:                 scheme,
 		Metrics:                metricsServerOptions,
 		WebhookServer:          webhookServer,
-		HealthProbeBindAddress: probeAddr,
+		HealthProbeBindAddress: fmt.Sprintf(":%d", cfg.HealthPort),
 		LeaderElection:         enableLeaderElection,
 		LeaderElectionID:       "86b17960.ai.synapse.sber",
 		Cache:                  cache.Options{DefaultNamespaces: cacheNamespaces},
@@ -238,7 +236,7 @@ func main() {
 
 	ctx := ctrl.SetupSignalHandler()
 
-	mcpSrv := mcp.NewServer(agentRepo, accessRepo, cfg.MCPAddr, zl)
+	mcpSrv := mcp.NewServer(agentRepo, accessRepo, fmt.Sprintf(":%d", cfg.MCPPort), zl)
 	if err := mcpSrv.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to start MCP server")
 		os.Exit(1)
