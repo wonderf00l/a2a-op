@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "MCP Smoke Server",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/cmd/mcp-smoke",
+      "env": {
+        "GOTOOLCHAIN": "go1.25.0"
+      },
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Run controller (minikube)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/cmd/main.go",
+      "env": {
+        "KUBECONFIG": "${env:HOME}/.kube/config",
+        "GOTOOLCHAIN": "go1.25.0"
+      },
+      "args": [
+        "--config=${workspaceFolder}/.vscode/config.local.yaml",
+        "--metrics-bind-address=0",
+        "--metrics-secure=false",
+        "--health-probe-bind-address=:8081",
+        "--leader-elect=false"
+      ],
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

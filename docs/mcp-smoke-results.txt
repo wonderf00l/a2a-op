@@ -1,0 +1,184 @@
+============================================================
+ MCP SMOKE TEST — Wed Apr  1 01:40:35 PM MSK 2026
+============================================================
+
+--- Лог сервера ---
+[90m1:40PM[0m [32mINF[0m [1mMCP-сервер готов[0m [36maddr=[0m:8090
+
+============================================================
+ STEP 1: initialize
+============================================================
+Session-Id: mcp-session-f101cfb0-20b7-40f8-a361-398dfb5e93f4
+
+{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+        "protocolVersion": "2024-11-05",
+        "capabilities": {
+            "resources": {}
+        },
+        "serverInfo": {
+            "name": "a2a-agent-registry",
+            "version": "v1alpha2"
+        }
+    }
+}
+
+============================================================
+ STEP 2: resources/list  (CN=CI11111111 → weather-agent, translator)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {
+        "resources": [
+            {
+                "uri": "agent://weather-agent/A2A/v1",
+                "name": "Weather Agent",
+                "mimeType": "application/json"
+            },
+            {
+                "uri": "agent://translator/ACP/v1",
+                "name": "Translator Agent",
+                "mimeType": "application/json"
+            }
+        ]
+    }
+}
+
+============================================================
+ STEP 3: resources/list  (CN=CI22222222 → calc-agent)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+        "resources": [
+            {
+                "uri": "agent://calc-agent/A2A/v2",
+                "name": "Calc Agent",
+                "mimeType": "application/json"
+            }
+        ]
+    }
+}
+
+============================================================
+ STEP 4: resources/list  (CN=CI33333333 → translator, nlp-agent)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+        "resources": [
+            {
+                "uri": "agent://translator/ACP/v1",
+                "name": "Translator Agent",
+                "mimeType": "application/json"
+            },
+            {
+                "uri": "agent://nlp-agent/LAP/v3",
+                "name": "NLP Agent",
+                "mimeType": "application/json"
+            }
+        ]
+    }
+}
+
+============================================================
+ STEP 5: resources/list  (без x-agent-CN → пустой список)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 5,
+    "result": {
+        "resources": []
+    }
+}
+
+============================================================
+ STEP 6: resources/read  weather-agent  (CI11111111 → успех)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 6,
+    "result": {
+        "contents": [
+            {
+                "uri": "agent://weather-agent/A2A/v1",
+                "mimeType": "application/json",
+                "text": "{\"name\":\"weather-agent\",\"version\":\"v1\",\"protocol\":\"A2A\",\"url\":\"http://weather-agent:8080\",\"capabilities\":[\"forecast\",\"current\"]}"
+            }
+        ]
+    }
+}
+
+============================================================
+ STEP 7: resources/read  translator  (CI33333333 → успех)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 7,
+    "result": {
+        "contents": [
+            {
+                "uri": "agent://translator/ACP/v1",
+                "mimeType": "application/json",
+                "text": "{\"name\":\"translator\",\"version\":\"v1\",\"protocol\":\"ACP\",\"url\":\"http://translator:9090/rpc\",\"languages\":[\"ru\",\"en\",\"de\",\"zh\"]}"
+            }
+        ]
+    }
+}
+
+============================================================
+ STEP 8: resources/read  calc-agent  (CI11111111 → доступ запрещён)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 8,
+    "error": {
+        "code": -32603,
+        "message": "доступ к карточке агента calc-agent/A2A/v2 запрещён клиенту с CN \"CI11111111\""
+    }
+}
+
+============================================================
+ STEP 9: resources/read  data-agent  (CI11111111 → нет правил → запрещён)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 9,
+    "error": {
+        "code": -32603,
+        "message": "доступ к карточке агента data-agent/A2A/v1 запрещён клиенту с CN \"CI11111111\""
+    }
+}
+
+============================================================
+ STEP 10: resources/read  ghost-agent  (CI11111111 → не найден)
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 10,
+    "error": {
+        "code": -32603,
+        "message": "доступ к карточке агента ghost-agent/A2A/v1 запрещён клиенту с CN \"CI11111111\""
+    }
+}
+
+============================================================
+ STEP 11: resources/read  невалидный URI → ошибка парсинга
+============================================================
+{
+    "jsonrpc": "2.0",
+    "id": 11,
+    "error": {
+        "code": -32002,
+        "message": "handler not found for resource URI 'http://wrong-scheme/agent': resource not found"
+    }
+}
+
+============================================================
+ DONE
+============================================================
